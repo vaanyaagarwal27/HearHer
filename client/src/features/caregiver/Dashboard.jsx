@@ -30,7 +30,7 @@ function PainLogPlaceholder() {
 const CARDS = [
   { id: 'pain-log', title: 'Pain log', desc: 'See recent pain entries.', View: PainLogPlaceholder },
   { id: 'ask', title: 'How to ask about pain', desc: 'Turn your question into simple words.', View: AskAboutPain },
-  { id: 'guides', title: 'Guides', desc: 'Easy-read guides with read aloud.', View: Guides },
+  { id: 'guides', title: 'Guides', desc: 'Easy-read guides with read aloud.', View: Guidess },
   { id: 'products', title: 'Product matcher', desc: 'Find period products that fit.', View: ProductMatcher },
 ];
 
