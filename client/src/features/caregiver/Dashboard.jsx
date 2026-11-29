@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ProductMatcher from './ProductMatcher';
 import AskAboutPain from './AskAboutPain';
+import Guides from './Guides';
 
 const PLACEHOLDER_LOG = [
   { date: 'Mon', level: 3, note: 'Tummy ache after lunch' },
@@ -29,7 +30,7 @@ function PainLogPlaceholder() {
 const CARDS = [
   { id: 'pain-log', title: 'Pain log', desc: 'See recent pain entries.', View: PainLogPlaceholder },
   { id: 'ask', title: 'How to ask about pain', desc: 'Turn your question into simple words.', View: AskAboutPain },
-  { id: 'guides', title: 'Guides', desc: 'Easy-read guides with read aloud.', View: null },
+  { id: 'guides', title: 'Guides', desc: 'Easy-read guides with read aloud.', View: Guides },
   { id: 'products', title: 'Product matcher', desc: 'Find period products that fit.', View: ProductMatcher },
 ];
 
