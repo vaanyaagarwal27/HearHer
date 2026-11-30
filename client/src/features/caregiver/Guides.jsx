@@ -6,7 +6,7 @@ const speechSupported =
 
 export default function Guides() {
   const [guideId, setGuideId] = useState(GUIDES[0].id);
-  const [level, setLevel] = useState('easy');
+  const [level, setLevel] = useState('simple');
   const [speaking, setSpeaking] = useState(false);
 
   const guide = GUIDES.find((g) => g.id === guideId);
@@ -31,7 +31,7 @@ export default function Guides() {
     }
     const u = new SpeechSynthesisUtterance(`${guide.title}. ${paragraphs.join(' ')}`);
     u.lang = 'en-US';
-    u.rate = level === 'easy' ? 0.85 : 1;
+    u.rate = level === 'simple' ? 0.85 : 1;
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(u);
@@ -76,7 +76,7 @@ export default function Guides() {
 
       <article className="mt-5 rounded-xl border bg-white p-5">
         <h3 className="text-xl font-semibold">{guide.title}</h3>
-        <div className={`mt-3 space-y-3 ${level === 'easy' ? 'text-xl leading-relaxed' : 'text-base'}`}>
+        <div className={`mt-3 space-y-3 ${level === 'simple' ? 'text-xl leading-relaxed' : 'text-base'}`}>
           {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
         </div>
         {speechSupported ? (
