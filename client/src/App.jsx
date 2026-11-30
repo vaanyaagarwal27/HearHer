@@ -8,6 +8,7 @@ import PainLog from './features/caregiver/PainLog'
 import ModeSelect from './features/onboarding/ModeSelect'
 import PainBoard from './features/pain/PainBoard'
 import StoryGenerator from './features/stories/StoryGenerator'
+import Settings from './features/settings/Settings'
 import SelfHome from './features/self/SelfHome'
 import SelfLearn from './features/self/SelfLearn'
 import SelfStories from './features/self/SelfStories'
@@ -90,6 +91,7 @@ function App() {
         <Route path="/caregiver/products" element={<ProductMatcher />} />
         <Route path="/caregiver/log" element={<PainLog />} />
         <Route path="/stories" element={<StoryGenerator />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/ui" element={<UIDemo />} />
       </Routes>
       </div>
