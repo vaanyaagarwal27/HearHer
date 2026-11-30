@@ -1,8 +1,54 @@
+import { useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Dashboard from './features/caregiver/Dashboard'
 import ModeSelect from './features/onboarding/ModeSelect'
 import PainBoard from './features/pain/PainBoard'
 import StoryGenerator from './features/stories/StoryGenerator'
+import Button from './components/ui/Button'
+import ChoiceTile from './components/ui/ChoiceTile'
+import PageShell from './components/ui/PageShell'
+import ReadAloudButton from './components/ui/ReadAloudButton'
+import { TummyIcon, BackIcon, HeadIcon, LegsIcon, ChestIcon, AllOverIcon } from './components/ui/bodyIcons'
+
+const TILES = [
+  { icon: <TummyIcon aria-hidden="true" />,   label: 'Tummy'   },
+  { icon: <BackIcon aria-hidden="true" />,    label: 'Back'    },
+  { icon: <HeadIcon aria-hidden="true" />,    label: 'Head'    },
+  { icon: <LegsIcon aria-hidden="true" />,    label: 'Legs'    },
+  { icon: <ChestIcon aria-hidden="true" />,   label: 'Chest'   },
+  { icon: <AllOverIcon aria-hidden="true" />, label: 'All over' },
+]
+
+function UIDemo() {
+  const [selected, setSelected] = useState(0)
+  return (
+    <PageShell>
+      <div className="py-10 flex flex-col gap-8">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold text-ink">UI Kit</h1>
+          <ReadAloudButton text="UI Kit demo page. Six body-part choice tiles, primary and secondary buttons." />
+        </div>
+
+        <div className="grid grid-cols-2 gap-[14px]">
+          {TILES.map((tile, i) => (
+            <ChoiceTile
+              key={tile.label}
+              icon={tile.icon}
+              label={tile.label}
+              selected={selected === i}
+              onClick={() => setSelected(i)}
+            />
+          ))}
+        </div>
+
+        <div className="flex gap-3">
+          <Button variant="secondary" to="/" className="flex-1">Go back</Button>
+          <Button variant="primary" className="flex-[1.4]">Next</Button>
+        </div>
+      </div>
+    </PageShell>
+  )
+}
 
 function App() {
   return (
@@ -12,6 +58,7 @@ function App() {
         <Route path="/pain" element={<PainBoard />} />
         <Route path="/caregiver" element={<Dashboard />} />
         <Route path="/stories" element={<StoryGenerator />} />
+        <Route path="/ui" element={<UIDemo />} />
       </Routes>
     </BrowserRouter>
   )
