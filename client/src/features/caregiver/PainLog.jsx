@@ -1,32 +1,46 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { apiGet } from '../../lib/api';
+import { labelFor, LOCATIONS, QUALITIES, TIMINGS } from '../pain/painOptions';
 
-const PLACEHOLDER_LOG = [
-  { id: 1, date: 'Mon', time: '6:40 pm', severity: 'severe', level: 'A lot', note: 'Tummy · pounding · comes and goes' },
-  { id: 2, date: 'Tue', time: '2:15 pm', severity: 'moderate', level: 'Some', note: 'Back · dull · all the time' },
-  { id: 3, date: 'Wed', time: '10:30 am', severity: 'mild', level: 'A little', note: 'Tummy · soft · comes and goes' },
-];
-
-const SEVERITY_STYLES = {
-  severe:   { badge: 'bg-oxblood text-paper-light', bars: 3 },
-  moderate: { badge: 'bg-mustard text-ink',         bars: 2 },
-  mild:     { badge: 'bg-sage-light text-ink',      bars: 1 },
+const INTENSITY_CFG = {
+  mild:     { badge: 'bg-sage-light text-ink',       bars: 1, label: 'A little' },
+  moderate: { badge: 'bg-mustard text-ink',          bars: 2, label: 'Medium'   },
+  severe:   { badge: 'bg-oxblood text-paper-light',  bars: 3, label: 'A lot'    },
 };
 
-function SeverityBadge({ severity, level }) {
-  const { badge, bars } = SEVERITY_STYLES[severity];
+function fmtDateTime(iso) {
+  if (!iso) return { date: '', time: '' };
+  const d = new Date(iso);
+  return {
+    date: d.toLocaleDateString('en-AU', { weekday: 'short' }),
+    time: d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase(),
+  };
+}
+
+function IntensityBadge({ intensity }) {
+  const cfg = INTENSITY_CFG[intensity] ?? INTENSITY_CFG.mild;
   return (
-    <span className={`flex items-center gap-[6px] px-[10px] py-[5px] rounded-full text-[13px] font-bold leading-none ${badge}`}>
+    <span className={`flex items-center gap-[6px] px-[10px] py-[5px] rounded-full text-[13px] font-bold leading-none ${cfg.badge}`}>
       <span aria-hidden="true" className="flex gap-[3px]">
-        {Array.from({ length: bars }).map((_, i) => (
+        {Array.from({ length: cfg.bars }).map((_, i) => (
           <span key={i} className="w-2 h-2 rounded-[2px] bg-current" />
         ))}
       </span>
-      {level}
+      {cfg.label}
     </span>
   );
 }
 
 export default function PainLog() {
+  const [entries, setEntries] = useState(null);
+
+  useEffect(() => {
+    apiGet('/api/pain')
+      .then(setEntries)
+      .catch(() => setEntries([]));
+  }, []);
+
   return (
     <div className="relative min-h-screen bg-paper font-sans overflow-hidden">
       <div aria-hidden="true" className="absolute right-[-60px] top-[-40px] w-[200px] h-[170px] rounded-[52%_48%_55%_45%] bg-oxblood opacity-[0.14]" />
@@ -46,26 +60,60 @@ export default function PainLog() {
           Recent entries
         </h1>
 
-        <p className="mt-2 text-[14.5px] text-ink-muted leading-[1.5]">
-          Placeholder data. This will connect to the pain board later.
-        </p>
+        {entries === null && (
+          <p className="mt-5 text-[15px] text-ink-muted">Loading…</p>
+        )}
 
-        <div className="mt-5 flex flex-col gap-3">
-          {PLACEHOLDER_LOG.map((entry) => (
-            <div
-              key={entry.id}
-              className="rounded-[24px] border border-ink/14 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_8px_22px_rgba(0,0,0,0.06)] p-[18px] flex flex-col gap-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted">
-                  {entry.date} · {entry.time}
-                </span>
-                <SeverityBadge severity={entry.severity} level={entry.level} />
-              </div>
-              <p className="text-[19px] font-medium leading-[1.3]">{entry.note}</p>
-            </div>
-          ))}
-        </div>
+        {entries !== null && entries.length === 0 && (
+          <p className="mt-5 text-[17px] text-ink-muted">Nothing reported yet.</p>
+        )}
+
+        {entries !== null && entries.length > 0 && (
+          <div className="mt-5 flex flex-col gap-3">
+            {entries.map((e) => {
+              const { date, time } = fmtDateTime(e.created_at);
+              const note = [
+                labelFor(LOCATIONS, e.location),
+                labelFor(QUALITIES, e.quality),
+                labelFor(TIMINGS, e.timing),
+              ].filter(Boolean).join(' · ');
+              return (
+                <div
+                  key={e.id}
+                  className="rounded-[24px] border border-ink/14 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_8px_22px_rgba(0,0,0,0.06)] p-[18px] flex flex-col gap-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted">
+                      {date} · {time}
+                    </span>
+                    <IntensityBadge intensity={e.intensity} />
+                  </div>
+                  <p className="text-[19px] font-medium leading-[1.3]">{note}</p>
+                  {(e.caregiver_text || e.clinical_text) && (
+                    <div className="grid grid-cols-2 gap-[10px]">
+                      {e.caregiver_text && (
+                        <div className="rounded-[14px] bg-paper-warm py-[10px] px-3">
+                          <span className="font-mono text-[10.5px] font-medium uppercase tracking-[.12em] text-ink-muted block">
+                            Say it as
+                          </span>
+                          <span className="mt-1 text-[14px] leading-[1.4] block">{e.caregiver_text}</span>
+                        </div>
+                      )}
+                      {e.clinical_text && (
+                        <div className="rounded-[14px] bg-paper-warm py-[10px] px-3">
+                          <span className="font-mono text-[10.5px] font-medium uppercase tracking-[.12em] text-ink-muted block">
+                            For the doctor
+                          </span>
+                          <span className="mt-1 text-[14px] leading-[1.4] block">{e.clinical_text}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

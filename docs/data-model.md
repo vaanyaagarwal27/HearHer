@@ -59,6 +59,8 @@ A single pain log submitted for a profile.
 | `timing` | Enum | see allowed values below |
 | `reported_by` | Enum | see allowed values below |
 | `note` | Text | optional free-text |
+| `caregiver_text` | Text | nullable; AI-generated plain-language summary for caregivers |
+| `clinical_text` | Text | nullable; AI-generated clinical summary |
 | `created_at` | DateTime | default `utcnow` |
 
 ### Allowed values (fixed — do not modify)

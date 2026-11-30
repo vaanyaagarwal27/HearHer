@@ -103,6 +103,8 @@ Log a new pain entry.
   "timing": "comes_and_goes",
   "reported_by": "individual",
   "note": null,
+  "caregiver_text": "She's experiencing moderate cramping in her lower abdomen that comes and goes.",
+  "clinical_text": "Patient reports intermittent, moderate-intensity cramping localised to the lower abdomen.",
   "created_at": "2026-11-23T10:05:00Z"
 }
 ```

@@ -59,7 +59,7 @@ export default function ProductMatcher() {
       <div className="relative min-h-screen bg-paper font-sans overflow-hidden">
         <div aria-hidden="true" className="absolute right-[-60px] top-[-40px] w-[200px] h-[170px] rounded-[52%_48%_55%_45%] bg-slate opacity-[0.12]" />
 
-        <div aria-live="polite" className="relative px-[22px] pt-[52px] pb-10 max-w-xl">
+        <div aria-live="polite" className="relative px-[22px] pt-[52px] pb-10">
           <BackLink />
 
           <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted block mt-[10px]">
@@ -103,7 +103,7 @@ export default function ProductMatcher() {
     <div className="relative min-h-screen bg-paper font-sans overflow-hidden">
       <div aria-hidden="true" className="absolute right-[-60px] top-[-40px] w-[200px] h-[170px] rounded-[52%_48%_55%_45%] bg-slate opacity-[0.12]" />
 
-      <div className="relative px-[22px] pt-[52px] pb-10 max-w-3xl flex flex-col gap-4">
+      <div className="relative px-[22px] pt-[52px] pb-10 flex flex-col gap-4">
         <BackLink />
 
         <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted">

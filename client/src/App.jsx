@@ -8,6 +8,9 @@ import PainLog from './features/caregiver/PainLog'
 import ModeSelect from './features/onboarding/ModeSelect'
 import PainBoard from './features/pain/PainBoard'
 import StoryGenerator from './features/stories/StoryGenerator'
+import SelfHome from './features/self/SelfHome'
+import SelfLearn from './features/self/SelfLearn'
+import SelfStories from './features/self/SelfStories'
 import Button from './components/ui/Button'
 import ChoiceTile from './components/ui/ChoiceTile'
 import PageShell from './components/ui/PageShell'
@@ -73,8 +76,13 @@ function UIDemo() {
 function App() {
   return (
     <BrowserRouter>
+      <div className="bg-paper min-h-screen flex justify-center">
+      <div className="w-full max-w-[430px]">
       <Routes>
         <Route path="/" element={<ModeSelect />} />
+        <Route path="/me" element={<SelfHome />} />
+        <Route path="/me/learn" element={<SelfLearn />} />
+        <Route path="/me/stories" element={<SelfStories />} />
         <Route path="/pain" element={<PainBoard />} />
         <Route path="/caregiver" element={<Dashboard />} />
         <Route path="/caregiver/ask" element={<AskAboutPain />} />
@@ -84,6 +92,8 @@ function App() {
         <Route path="/stories" element={<StoryGenerator />} />
         <Route path="/ui" element={<UIDemo />} />
       </Routes>
+      </div>
+      </div>
     </BrowserRouter>
   )
 }
