@@ -1,5 +1,6 @@
 """AI service — phrase_up and phrase_down use Gemini with structured output; others remain stubs."""
 
+import concurrent.futures as _futures
 import logging
 import os
 
@@ -14,6 +15,12 @@ logger = logging.getLogger(__name__)
 GEMINI_MODEL = "gemini-3.5-flash"
 
 _client = None
+
+
+def _call_gemini(fn, timeout=8):
+    """Run fn() in a thread; raise TimeoutError (caught as Exception) after `timeout` seconds."""
+    with _futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(fn).result(timeout=timeout)
 
 
 def _get_client() -> genai.Client:
@@ -89,7 +96,7 @@ def phrase_up(pain_entry: dict) -> dict:
     try:
         import json as _json
         client = _get_client()
-        response = client.models.generate_content(
+        response = _call_gemini(lambda: client.models.generate_content(
             model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -97,7 +104,7 @@ def phrase_up(pain_entry: dict) -> dict:
                 response_mime_type="application/json",
                 response_schema=_PHRASE_UP_SCHEMA,
             ),
-        )
+        ))
         result = _json.loads(response.text)
         # Validate both required keys are present non-empty strings
         if (
@@ -160,7 +167,7 @@ def phrase_down(question: str, reading_level: str) -> dict:
     try:
         import json as _json
         client = _get_client()
-        response = client.models.generate_content(
+        response = _call_gemini(lambda: client.models.generate_content(
             model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -168,7 +175,7 @@ def phrase_down(question: str, reading_level: str) -> dict:
                 response_mime_type="application/json",
                 response_schema=_PHRASE_DOWN_SCHEMA,
             ),
-        )
+        ))
         result = _json.loads(response.text)
         hints = result.get("pictograph_hints", [])
         if (
