@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { apiPost } from '../../lib/api';
 
@@ -156,8 +157,36 @@ export default function StoryMaker() {
 
   // ── Saved ─────────────────────────────────────────────────────────────────
   if (phase === 'saved') {
+    const printPortal = createPortal(
+      <>
+        <style>{`
+          #hearher-print { display: none; }
+          @media print {
+            #root { display: none !important; }
+            #hearher-print { display: block !important; }
+          }
+        `}</style>
+        <div id="hearher-print">
+          {/* Title page */}
+          <div style={{ pageBreakAfter: 'always', breakAfter: 'page', fontFamily: '"Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Arial, sans-serif', padding: '80px 60px', minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
+            <p style={{ fontSize: '14pt', color: '#888', marginBottom: '24px', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Social story · {name}</p>
+            <h1 style={{ fontSize: '42pt', fontWeight: 'bold', lineHeight: 1.1, margin: 0 }}>{title}</h1>
+          </div>
+          {/* Story pages */}
+          {pages.map((page, i) => (
+            <div key={i} style={{ pageBreakAfter: 'always', breakAfter: 'page', fontFamily: '"Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Arial, sans-serif', padding: '80px 60px', minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
+              <p style={{ fontSize: '8pt', color: '#aaa', marginBottom: '32px', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Page {i + 1}</p>
+              <p style={{ fontSize: '36pt', fontWeight: 'bold', lineHeight: 1.4, margin: 0 }}>{page.text}</p>
+            </div>
+          ))}
+        </div>
+      </>,
+      document.body
+    )
+
     return (
       <div className="relative min-h-screen bg-paper font-sans overflow-hidden">
+        {printPortal}
         <div aria-hidden="true" className="absolute right-[-60px] top-[-40px] w-[200px] h-[170px] rounded-[52%_48%_55%_45%] bg-sage opacity-[0.3]" />
         <div className="relative px-[22px] pt-[52px] pb-10 flex flex-col gap-5">
           <Link to="/caregiver" className="text-[15px] font-medium underline py-2 inline-block">
@@ -176,6 +205,18 @@ export default function StoryMaker() {
             </h1>
             <p className="text-[15px] text-ink-muted text-center">{title}</p>
           </div>
+          <button
+            onClick={() => window.print()}
+            className="h-12 rounded-full bg-ink text-paper-light text-[16px] font-medium flex items-center justify-center gap-2"
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9V3h12v6" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            Print story
+          </button>
           <button
             onClick={reset}
             className="h-12 rounded-full border-2 border-ink text-ink text-[16px] font-medium"
