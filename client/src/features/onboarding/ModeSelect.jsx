@@ -52,7 +52,7 @@ export default function ModeSelect() {
 
           {/* Me tile */}
           <Link
-            to="/pain"
+            to="/me"
             onClick={() => saveMode('self')}
             className="flex items-center gap-[18px] min-h-[148px] px-[22px] py-5 rounded-[28px] bg-mustard border-2 border-ink text-ink no-underline [box-shadow:0_4px_0_#101010]"
           >
