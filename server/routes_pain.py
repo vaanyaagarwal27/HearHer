@@ -5,6 +5,7 @@ from models import (
     LOCATION_VALUES, QUALITY_VALUES, INTENSITY_VALUES,
     TIMING_VALUES, REPORTED_BY_VALUES,
 )
+from ai_service import phrase_up
 
 pain_bp = Blueprint('pain', __name__)
 
@@ -48,6 +49,12 @@ def create_pain_entry():
     )
     db.session.add(entry)
     db.session.commit()
+
+    phrased = phrase_up(entry.to_dict())
+    entry.caregiver_text = phrased.get('caregiver_text')
+    entry.clinical_text  = phrased.get('clinical_text')
+    db.session.commit()
+
     return jsonify(entry.to_dict()), 201
 
 
