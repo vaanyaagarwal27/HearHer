@@ -41,7 +41,9 @@ export default function Guides() {
   return (
     <section className="mx-auto max-w-2xl p-4">
       <h2 className="text-2xl font-bold">Guides</h2>
-
+      <p className="mt-1 text-sm text-gray-700">
+  This is a starting point, not medical advice. A doctor, nurse or occupational therapist can help with personal needs and comfort.
+</p>
       <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Guides">
         {GUIDES.map((g) => (
           <button
