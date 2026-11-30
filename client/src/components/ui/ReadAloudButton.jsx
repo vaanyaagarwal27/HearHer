@@ -1,15 +1,21 @@
 import { useEffect } from 'react'
+import { useAccessibility } from '../../context/AccessibilityContext'
 
 const speechSupported =
   typeof window !== 'undefined' && 'speechSynthesis' in window
 
 export default function ReadAloudButton({ text }) {
+  const { readAloud } = useAccessibility()
+
   // Cancel any in-progress speech when the component unmounts (screen change).
   useEffect(() => {
     return () => {
       if (speechSupported) window.speechSynthesis.cancel()
     }
   }, [])
+
+  // Read aloud turned off in /settings: render nothing.
+  if (!readAloud) return null
 
   function handleClick() {
     if (!speechSupported) return
