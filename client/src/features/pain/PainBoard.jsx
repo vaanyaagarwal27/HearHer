@@ -97,9 +97,10 @@ function ScreenShell({ step, aloudText, children }) {
   return (
     <div className="min-h-screen bg-paper font-easy flex flex-col pt-[52px] px-6 pb-7">
       <div className="flex items-center justify-between">
-        <Link to="/me" aria-label="Home"
+        <Link to="/me"
           className="size-10 flex items-center justify-center rounded-full border-2 border-ink text-ink shrink-0">
           <HouseIcon />
+          <span className="sr-only">Home</span>
         </Link>
         {step != null ? <ProgressDots step={step} total={4} /> : <div />}
         <ReadAloudButton text={aloudText} />
@@ -111,7 +112,7 @@ function ScreenShell({ step, aloudText, children }) {
 
 // --- Step 1: Where ---
 
-function WhereScreen({ value, onChange, onBack, onNext }) {
+function WhereScreen({ value, onChange, onBack, onNext, save }) {
   return (
     <ScreenShell step={1} aloudText="Where does it hurt? Tap the place.">
       <h1 className="text-[32px] font-bold leading-[1.2] mt-[22px]">Where does it hurt?</h1>
@@ -137,7 +138,7 @@ function WhereScreen({ value, onChange, onBack, onNext }) {
         </Button>
         <Button variant="primary" className="flex-[1.4]" onClick={onNext}
           disabled={!value} aria-disabled={!value}>
-          Next <NextArrow />
+          {save ? 'Save' : <> Next <NextArrow /> </>}
         </Button>
       </div>
     </ScreenShell>
@@ -146,7 +147,7 @@ function WhereScreen({ value, onChange, onBack, onNext }) {
 
 // --- Step 2: Feel ---
 
-function FeelScreen({ value, onChange, onBack, onNext }) {
+function FeelScreen({ value, onChange, onBack, onNext, save }) {
   return (
     <ScreenShell step={2} aloudText="What does it feel like? Tap a picture.">
       <h1 className="text-[32px] font-bold leading-[1.2] mt-[22px]">What does it feel like?</h1>
@@ -169,7 +170,7 @@ function FeelScreen({ value, onChange, onBack, onNext }) {
         </Button>
         <Button variant="primary" className="flex-[1.4]" onClick={onNext}
           disabled={!value} aria-disabled={!value}>
-          Next <NextArrow />
+          {save ? 'Save' : <> Next <NextArrow /> </>}
         </Button>
       </div>
     </ScreenShell>
@@ -178,7 +179,7 @@ function FeelScreen({ value, onChange, onBack, onNext }) {
 
 // --- Step 3: How bad ---
 
-function HowBadScreen({ value, onChange, onBack, onNext, location }) {
+function HowBadScreen({ value, onChange, onBack, onNext, location, save }) {
   const subtitle = location === 'whole_body'
     ? 'All over your body. Tap one.'
     : `Your ${labelFor(LOCATIONS, location).toLowerCase()}. Tap one.`
@@ -203,7 +204,7 @@ function HowBadScreen({ value, onChange, onBack, onNext, location }) {
         </Button>
         <Button variant="primary" className="flex-[1.4]" onClick={onNext}
           disabled={!value} aria-disabled={!value}>
-          Next <NextArrow />
+          {save ? 'Save' : <> Next <NextArrow /> </>}
         </Button>
       </div>
     </ScreenShell>
@@ -212,7 +213,7 @@ function HowBadScreen({ value, onChange, onBack, onNext, location }) {
 
 // --- Step 4: Timing ---
 
-function TimingScreen({ value, onChange, onBack, onNext }) {
+function TimingScreen({ value, onChange, onBack, onNext, save }) {
   return (
     <ScreenShell step={4} aloudText="When does it hurt? Tap one.">
       <h1 className="text-[32px] font-bold leading-[1.2] mt-[22px]">When does it hurt?</h1>
@@ -235,7 +236,7 @@ function TimingScreen({ value, onChange, onBack, onNext }) {
         </Button>
         <Button variant="primary" className="flex-[1.4]" onClick={onNext}
           disabled={!value} aria-disabled={!value}>
-          Next <NextArrow />
+          {save ? 'Save' : <> Next <NextArrow /> </>}
         </Button>
       </div>
     </ScreenShell>
@@ -342,12 +343,15 @@ export default function PainBoard() {
   const [sending,   setSending]   = useState(false)
   const [saved,     setSaved]     = useState(null)
   const [apiError,  setApiError]  = useState(false)
+  const [editing,   setEditing]   = useState(false)
 
   const pick = (setter) => (value) => setter(value)
 
+  const goEdit = (s) => { setEditing(true); setStep(s) }
+
   const restart = () => {
     setLocation(null); setQuality(null); setIntensity(null); setTiming(null)
-    setSaved(null); setApiError(false); setStep(1)
+    setSaved(null); setApiError(false); setStep(1); setEditing(false)
   }
 
   const done = async () => {
@@ -367,28 +371,37 @@ export default function PainBoard() {
     }
   }
 
+  const toConfirm = () => setStep(5)
+
   if (step === 1) return (
     <WhereScreen value={location} onChange={pick(setLocation)}
-      onBack={() => navigate('/')} onNext={() => setStep(2)} />
+      onBack={editing ? toConfirm : () => navigate('/')}
+      onNext={editing ? toConfirm : () => setStep(2)}
+      save={editing} />
   )
   if (step === 2) return (
     <FeelScreen value={quality} onChange={pick(setQuality)}
-      onBack={() => setStep(1)} onNext={() => setStep(3)} />
+      onBack={editing ? toConfirm : () => setStep(1)}
+      onNext={editing ? toConfirm : () => setStep(3)}
+      save={editing} />
   )
   if (step === 3) return (
     <HowBadScreen value={intensity} onChange={pick(setIntensity)}
-      onBack={() => setStep(2)} onNext={() => setStep(4)}
-      location={location} />
+      onBack={editing ? toConfirm : () => setStep(2)}
+      onNext={editing ? toConfirm : () => setStep(4)}
+      location={location} save={editing} />
   )
   if (step === 4) return (
     <TimingScreen value={timing} onChange={pick(setTiming)}
-      onBack={() => setStep(3)} onNext={() => setStep(5)} />
+      onBack={editing ? toConfirm : () => setStep(3)}
+      onNext={toConfirm}
+      save={editing} />
   )
   return (
     <ConfirmScreen
       answers={{ location, quality, intensity, timing }}
       saved={saved} sending={sending} apiError={apiError}
-      onEdit={setStep} onBack={() => setStep(4)} onDone={done}
+      onEdit={goEdit} onBack={() => setStep(4)} onDone={done}
       onRestart={restart} onFinish={() => navigate('/me')}
     />
   )
