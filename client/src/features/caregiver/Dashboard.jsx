@@ -1,12 +1,34 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { apiGet } from '../../lib/api';
+import { labelFor, LOCATIONS, QUALITIES, INTENSITIES, TIMINGS } from '../pain/painOptions';
 
-const PLACEHOLDER_ENTRY = {
-  time: '6:40 pm',
-  level: 'A lot',
-  summary: 'Tummy · pounding · comes and goes',
-  sayItAs: '"Tummy pain, pounding, very bad."',
-  forDoctor: 'Severe, pounding lower-abdominal pain, intermittent.',
+const INTENSITY_CFG = {
+  mild:     { badge: 'bg-sage-light text-ink',        bars: 1, label: 'A little' },
+  moderate: { badge: 'bg-mustard text-ink',           bars: 2, label: 'Medium'   },
+  severe:   { badge: 'bg-oxblood text-paper-light',   bars: 3, label: 'A lot'    },
 };
+
+function fmtTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-AU', {
+    hour: 'numeric', minute: '2-digit', hour12: true,
+  }).toLowerCase();
+}
+
+function IntensityBadge({ intensity }) {
+  const cfg = INTENSITY_CFG[intensity] ?? INTENSITY_CFG.mild;
+  return (
+    <span className={`flex items-center gap-[6px] px-[10px] py-[5px] rounded-full text-[13px] font-bold leading-none ${cfg.badge}`}>
+      <span aria-hidden="true" className="flex gap-[3px]">
+        {Array.from({ length: cfg.bars }).map((_, i) => (
+          <span key={i} className="w-2 h-2 rounded-[2px] bg-current" />
+        ))}
+      </span>
+      {cfg.label}
+    </span>
+  );
+}
 
 function BottomNav() {
   const { pathname } = useLocation();
@@ -72,6 +94,22 @@ function BottomNav() {
 }
 
 export default function Dashboard() {
+  const [entry, setEntry] = useState(undefined);
+
+  useEffect(() => {
+    apiGet('/api/pain')
+      .then((data) => setEntry(data[0] ?? null))
+      .catch(() => setEntry(null));
+  }, []);
+
+  const summary = entry
+    ? [
+        labelFor(LOCATIONS, entry.location),
+        labelFor(QUALITIES, entry.quality),
+        labelFor(TIMINGS, entry.timing),
+      ].filter(Boolean).join(' · ')
+    : '';
+
   return (
     <div className="relative min-h-screen bg-paper font-sans flex flex-col overflow-hidden">
       <div aria-hidden="true" className="absolute right-[-60px] top-[-40px] w-[200px] h-[170px] rounded-[52%_48%_55%_45%] bg-oxblood opacity-[0.14]" />
@@ -88,55 +126,56 @@ export default function Dashboard() {
         </div>
 
         <h1 className="font-serif text-[34px] leading-[1.08] tracking-[-0.02em] mt-[10px]">
-          [NAME] told you something today.
+          Here is what was shared.
         </h1>
 
-        <div className="mt-[14px] rounded-[24px] border border-ink/14 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_8px_22px_rgba(0,0,0,0.06)] p-[18px] flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted">
-              Pain log · {PLACEHOLDER_ENTRY.time}
-            </span>
-            <span className="flex items-center gap-[6px] px-[10px] py-[5px] rounded-full bg-oxblood text-paper-light text-[13px] font-bold leading-none">
-              <span aria-hidden="true" className="flex gap-[3px]">
-                <span className="w-2 h-2 rounded-[2px] bg-paper-light" />
-                <span className="w-2 h-2 rounded-[2px] bg-paper-light" />
-                <span className="w-2 h-2 rounded-[2px] bg-paper-light" />
-              </span>
-              {PLACEHOLDER_ENTRY.level}
-            </span>
-          </div>
+        {entry === undefined && (
+          <p className="mt-[14px] text-[15px] text-ink-muted">Loading…</p>
+        )}
 
-          <p className="text-[19px] font-medium leading-[1.3]">
-            {PLACEHOLDER_ENTRY.summary}
-          </p>
+        {entry === null && (
+          <p className="mt-[14px] text-[17px] text-ink-muted">Nothing reported yet.</p>
+        )}
 
-          <div className="grid grid-cols-2 gap-[10px]">
-            <div className="rounded-[14px] bg-paper-warm py-[10px] px-3">
-              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[.12em] text-ink-muted block">
-                Say it as
+        {entry && (
+          <div className="mt-[14px] rounded-[24px] border border-ink/14 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_8px_22px_rgba(0,0,0,0.06)] p-[18px] flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted">
+                Pain log · {fmtTime(entry.created_at)}
               </span>
-              <span className="mt-1 text-[14.5px] leading-[1.4] block">
-                {PLACEHOLDER_ENTRY.sayItAs}
-              </span>
+              <IntensityBadge intensity={entry.intensity} />
             </div>
-            <div className="rounded-[14px] bg-paper-warm py-[10px] px-3">
-              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[.12em] text-ink-muted block">
-                For the doctor
-              </span>
-              <span className="mt-1 text-[14.5px] leading-[1.4] block">
-                {PLACEHOLDER_ENTRY.forDoctor}
-              </span>
-            </div>
-          </div>
 
-          <a
-            href="#"
-            onClick={(e) => e.preventDefault()}
-            className="h-12 rounded-full bg-ink text-paper-light flex items-center justify-center gap-2 text-[16px] font-medium"
-          >
-            Add to doctor summary <span aria-hidden="true">→</span>
-          </a>
-        </div>
+            <p className="text-[19px] font-medium leading-[1.3]">{summary}</p>
+
+            <div className="grid grid-cols-2 gap-[10px]">
+              <div className="rounded-[14px] bg-paper-warm py-[10px] px-3">
+                <span className="font-mono text-[10.5px] font-medium uppercase tracking-[.12em] text-ink-muted block">
+                  Say it as
+                </span>
+                <span className="mt-1 text-[14.5px] leading-[1.4] block">
+                  {entry.caregiver_text ?? '—'}
+                </span>
+              </div>
+              <div className="rounded-[14px] bg-paper-warm py-[10px] px-3">
+                <span className="font-mono text-[10.5px] font-medium uppercase tracking-[.12em] text-ink-muted block">
+                  For the doctor
+                </span>
+                <span className="mt-1 text-[14.5px] leading-[1.4] block">
+                  {entry.clinical_text ?? '—'}
+                </span>
+              </div>
+            </div>
+
+            <a
+              href="#"
+              onClick={(e) => e.preventDefault()}
+              className="h-12 rounded-full bg-ink text-paper-light flex items-center justify-center gap-2 text-[16px] font-medium"
+            >
+              Add to doctor summary <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        )}
 
         <div className="mt-[14px] grid grid-cols-2 gap-3 pb-6">
           <Link

@@ -39,7 +39,7 @@ export default function Guides() {
     <div className="relative min-h-screen bg-paper font-sans overflow-hidden">
       <div aria-hidden="true" className="absolute right-[-60px] top-[-40px] w-[200px] h-[170px] rounded-[52%_48%_55%_45%] bg-sage opacity-[0.3]" />
 
-      <div className="relative px-[22px] pt-[52px] pb-10 max-w-2xl">
+      <div className="relative px-[22px] pt-[52px] pb-10">
         <Link to="/caregiver" className="text-[15px] font-medium underline py-2 inline-block">
           ← Back
         </Link>
