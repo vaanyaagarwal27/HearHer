@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Dashboard from './features/caregiver/Dashboard'
+import AskAboutPain from './features/caregiver/AskAboutPain'
+import Guides from './features/caregiver/Guides'
+import ProductMatcher from './features/caregiver/ProductMatcher'
+import PainLog from './features/caregiver/PainLog'
 import ModeSelect from './features/onboarding/ModeSelect'
 import PainBoard from './features/pain/PainBoard'
 import StoryGenerator from './features/stories/StoryGenerator'
@@ -73,6 +77,10 @@ function App() {
         <Route path="/" element={<ModeSelect />} />
         <Route path="/pain" element={<PainBoard />} />
         <Route path="/caregiver" element={<Dashboard />} />
+        <Route path="/caregiver/ask" element={<AskAboutPain />} />
+        <Route path="/caregiver/guides" element={<Guides />} />
+        <Route path="/caregiver/products" element={<ProductMatcher />} />
+        <Route path="/caregiver/log" element={<PainLog />} />
         <Route path="/stories" element={<StoryGenerator />} />
         <Route path="/ui" element={<UIDemo />} />
       </Routes>
