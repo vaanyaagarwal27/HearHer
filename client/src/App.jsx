@@ -73,6 +73,8 @@ function UIDemo() {
 function App() {
   return (
     <BrowserRouter>
+      <div className="bg-paper min-h-screen flex justify-center">
+      <div className="w-full max-w-[430px]">
       <Routes>
         <Route path="/" element={<ModeSelect />} />
         <Route path="/pain" element={<PainBoard />} />
@@ -84,6 +86,8 @@ function App() {
         <Route path="/stories" element={<StoryGenerator />} />
         <Route path="/ui" element={<UIDemo />} />
       </Routes>
+      </div>
+      </div>
     </BrowserRouter>
   )
 }
