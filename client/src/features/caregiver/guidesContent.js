@@ -1,20 +1,21 @@
 export const LEVELS = [
-  { id: 'easy', label: 'Very easy' },
-  { id: 'medium', label: 'Easy' },
+  { id: 'simple', label: 'Simple' },
+  { id: 'moderate', label: 'Moderate' },
   { id: 'standard', label: 'Standard' },
 ];
+
 
 export const GUIDES = [
   {
     id: 'what-is-a-period',
     title: 'What is a period?',
     levels: {
-      easy: [
+      simple: [
         'A period is when blood comes from the body.',
         'It happens about once a month.',
         'It is normal. It is not an illness.',
       ],
-      medium: [
+      moderate: [
         'A period is a monthly bleed. It comes from the womb and leaves the body through the vagina.',
         'It usually lasts 3 to 7 days.',
         'It is a normal part of growing up.',
@@ -29,13 +30,13 @@ export const GUIDES = [
     id: 'period-pain',
     title: 'Helping with period pain',
     levels: {
-      easy: [
+      simple: [
         'Some people have a sore tummy in their period.',
         'A warm water bottle can help. Make it warm, not hot.',
         'Rest and a drink can help too.',
         'Tell a trusted adult if it hurts a lot.',
       ],
-      medium: [
+      moderate: [
         'Period pain is common. It is often felt in the tummy or back.',
         'A warm (not hot) water bottle, rest, and drinking water can help.',
         'Only give pain medicine if a doctor or pharmacist has said it is right for them.',
@@ -52,14 +53,14 @@ export const GUIDES = [
     id: 'changing-products',
     title: 'Changing a pad or period underwear',
     levels: {
-      easy: [
+      simple: [
         'Wash your hands first.',
         'Take off the used pad.',
         'Wrap it up and put it in the bin.',
         'Put on a clean pad.',
         'Wash your hands again.',
       ],
-      medium: [
+      moderate: [
         'Wash your hands. Go somewhere private.',
         'Remove the used pad and wrap it in paper or the new pad wrapper. Put it in the bin, not the toilet.',
         'Stick a clean pad in the middle of your underwear.',

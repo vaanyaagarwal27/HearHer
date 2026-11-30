@@ -4,9 +4,9 @@ import AskAboutPain from './AskAboutPain';
 import Guides from './Guides';
 
 const PLACEHOLDER_LOG = [
-  { date: 'Mon', level: 3, note: 'Tummy ache after lunch' },
-  { date: 'Tue', level: 5, note: 'Stayed in bed' },
-  { date: 'Wed', level: 2, note: 'Better with warm water bottle' },
+  { date: 'Mon', severity: 'moderate', note: 'Tummy ache after lunch' },
+  { date: 'Tue', severity: 'severe', note: 'Stayed in bed' },
+  { date: 'Wed', severity: 'mild', note: 'Better with warm water bottle' },
 ];
 
 function PainLogPlaceholder() {
@@ -19,8 +19,9 @@ function PainLogPlaceholder() {
       <ul className="mt-4 space-y-2">
         {PLACEHOLDER_LOG.map((e) => (
           <li key={e.date} className="rounded-lg border bg-white p-3">
-            <strong>{e.date}</strong>: pain {e.level}/10. {e.note}
+             <strong>{e.date}</strong>: <span className="capitalize">{e.severity}</span> pain. {e.note}
           </li>
+  
         ))}
       </ul>
     </section>

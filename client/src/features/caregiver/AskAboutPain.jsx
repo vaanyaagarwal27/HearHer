@@ -3,7 +3,8 @@ import { apiPost } from '../../lib/api';
 
 const LEVELS = [
   { value: 'simple', label: 'Simple' },
-  // add more here if the contract/server later lists other levels
+  { value: 'moderate', label: 'Moderate' },
+  { value: 'standard', label: 'Standard' },
 ];
 
 export default function AskAboutPain() {
