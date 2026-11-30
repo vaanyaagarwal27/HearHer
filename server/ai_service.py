@@ -200,17 +200,181 @@ def phrase_down(question: str, reading_level: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def generate_story(profile: dict, topic: str) -> dict:
-    name = profile.get("name", "Maya")
-    return {
-        "title": f"{name} and the Calm Cloud",
-        "pages": [
-            {"text": f"{name} felt a tight squeeze in her tummy.", "image_hint": "girl sitting, holding stomach, gentle expression"},
-            {"text": "She remembered what she learned about breathing slowly.", "image_hint": "child taking a deep breath, eyes closed"},
-            {"text": "She imagined a soft, cool cloud floating above her — and the pain felt a little smaller.", "image_hint": "fluffy white cloud, sunlight, calm scene"},
-            {"text": f"{name} smiled. She knew she could get through it.", "image_hint": "girl smiling, sitting by a window"},
+# ---------------------------------------------------------------------------
+# generate_story — REAL Gemini implementation
+# ---------------------------------------------------------------------------
+
+_VALID_STORY_TOPICS = frozenset({
+    'first_period', 'changing_a_pad', 'tummy_hurts_at_school',
+    'telling_someone_i_hurt', 'going_to_the_doctor',
+})
+
+_TOPIC_LABELS = {
+    'first_period':           'my first period',
+    'changing_a_pad':         'changing a pad',
+    'tummy_hurts_at_school':  'when my tummy hurts at school',
+    'telling_someone_i_hurt': 'telling someone I hurt',
+    'going_to_the_doctor':    'going to the doctor',
+}
+
+_STORY_PAGE_SCHEMA = types.Schema(
+    type=types.Type.OBJECT,
+    properties={
+        'text':       types.Schema(type=types.Type.STRING),
+        'image_hint': types.Schema(type=types.Type.STRING),
+    },
+    required=['text', 'image_hint'],
+)
+
+_STORY_SCHEMA = types.Schema(
+    type=types.Type.OBJECT,
+    properties={
+        'title': types.Schema(type=types.Type.STRING),
+        'pages': types.Schema(type=types.Type.ARRAY, items=_STORY_PAGE_SCHEMA),
+    },
+    required=['title', 'pages'],
+)
+
+_STORY_SYSTEM = """\
+You write Social Stories for a person with an intellectual disability about menstrual health.
+
+Rules — read all carefully:
+1. Write in first person. Use the literal token {name} wherever the reader's name should appear.
+2. Tone: calm, warm, reassuring. Mostly describe what normally happens and who can help.
+3. One idea per page. Keep sentences simple and concrete. No metaphors or idioms.
+4. Page count: 5 to 8 pages total.
+5. Length by reading level:
+   - simple: exactly one sentence, under 10 words per page.
+   - moderate: 1 to 2 sentences per page.
+   - standard: up to 3 sentences per page.
+6. Never give medical advice. Never mention medicines. Never state a diagnosis.
+7. The last page must be reassuring, e.g. "{name} knows what to do." or "{name} is safe."
+8. image_hint: 3–8 words describing a concrete, age-appropriate illustration. No proper names.
+9. Return ONLY title and pages — no extra keys, no markdown, no explanation."""
+
+_STORY_STUBS = {
+    'first_period': {
+        'title': "{name}'s First Period",
+        'pages': [
+            {'text': 'Sometimes I notice blood in my underwear.',     'image_hint': 'underwear with small red spot, soft colours'},
+            {'text': 'This is called a period.',                      'image_hint': 'calendar with a marked date, calm colours'},
+            {'text': 'It is normal and healthy.',                     'image_hint': 'girl smiling, sitting on bed, relaxed'},
+            {'text': 'I can use a pad to stay clean.',                'image_hint': 'wrapped pad on a bathroom shelf'},
+            {'text': 'I tell a trusted person I know.',               'image_hint': 'girl talking to adult, both calm'},
+            {'text': 'They will help me.',                            'image_hint': 'adult handing a pad to a girl gently'},
+            {'text': '{name} knows what to do.',                      'image_hint': 'girl standing tall, looking confident'},
         ],
+    },
+    'changing_a_pad': {
+        'title': 'Changing My Pad',
+        'pages': [
+            {'text': 'I check my pad when I go to the toilet.',       'image_hint': 'toilet door, clean bright bathroom'},
+            {'text': 'If the pad is full, I change it.',              'image_hint': 'used pad wrapped in paper'},
+            {'text': 'I peel the used pad off carefully.',            'image_hint': 'hands carefully removing a pad'},
+            {'text': 'I wrap it up and put it in the bin.',           'image_hint': 'wrapped pad dropped into small bathroom bin'},
+            {'text': 'I put a new pad on my underwear.',              'image_hint': 'fresh pad placed on clean underwear'},
+            {'text': 'I wash my hands with soap.',                    'image_hint': 'hands washing under running tap with soap'},
+            {'text': '{name} can do this.',                           'image_hint': 'girl smiling at bathroom mirror, confident'},
+        ],
+    },
+    'tummy_hurts_at_school': {
+        'title': 'My Tummy Hurts at School',
+        'pages': [
+            {'text': 'Sometimes my tummy hurts at school.',           'image_hint': 'girl at school desk, hand on tummy'},
+            {'text': 'This can happen during my period.',             'image_hint': 'calendar and school building side by side'},
+            {'text': 'I tell my teacher I need help.',                'image_hint': 'girl raising hand toward friendly teacher'},
+            {'text': 'I can go to the school nurse.',                 'image_hint': 'school corridor with nurse office sign'},
+            {'text': 'The nurse listens and helps me.',               'image_hint': 'nurse kneeling to talk kindly to a girl'},
+            {'text': 'It is okay to ask for help.',                   'image_hint': 'girl nodding, looking reassured, warm room'},
+            {'text': '{name} knows who to ask.',                      'image_hint': 'girl smiling in school hallway'},
+        ],
+    },
+    'telling_someone_i_hurt': {
+        'title': 'Telling Someone I Hurt',
+        'pages': [
+            {'text': 'Sometimes my body hurts.',                      'image_hint': 'girl holding tummy, gentle expression'},
+            {'text': 'I can tell a person I trust.',                  'image_hint': 'girl talking to parent at home, cosy room'},
+            {'text': 'I say where it hurts.',                         'image_hint': 'girl pointing to tummy, simple outline of body'},
+            {'text': 'I say how much it hurts.',                      'image_hint': 'simple three-face pain scale on paper'},
+            {'text': 'They listen to me.',                            'image_hint': 'adult leaning forward, listening carefully'},
+            {'text': 'Together we decide what to do.',                'image_hint': 'two people sitting at table, talking calmly'},
+            {'text': '{name} can speak up.',                          'image_hint': 'girl looking confident, standing tall, warm light'},
+        ],
+    },
+    'going_to_the_doctor': {
+        'title': 'Going to the Doctor',
+        'pages': [
+            {'text': 'Sometimes I go to the doctor.',                 'image_hint': 'friendly clinic building from outside'},
+            {'text': 'The doctor wants to help me.',                  'image_hint': 'friendly doctor in white coat, smiling'},
+            {'text': 'They ask me how I feel.',                       'image_hint': 'doctor talking to girl, calm bright room'},
+            {'text': 'I tell them where I hurt.',                     'image_hint': 'girl pointing to tummy, doctor listening'},
+            {'text': 'A person I trust comes with me.',               'image_hint': 'girl and adult walking into clinic together'},
+            {'text': 'It is okay to feel nervous.',                   'image_hint': 'girl sitting in waiting room, calm expression'},
+            {'text': '{name} is safe at the doctor.',                 'image_hint': 'girl smiling after appointment, with parent'},
+        ],
+    },
+}
+
+
+def _stub_generate_story(profile: dict, topic: str) -> dict:
+    name = profile.get('name', '{name}')
+    stub = _STORY_STUBS.get(topic)
+    if not stub:
+        return {
+            'title': f"{name}'s Story",
+            'pages': [{'text': 'Everything is going to be okay.', 'image_hint': 'calm sky with soft clouds'}],
+            '_source': 'stub',
+        }
+    return {
+        'title': stub['title'].replace('{name}', name),
+        'pages': [
+            {'text': p['text'].replace('{name}', name), 'image_hint': p['image_hint']}
+            for p in stub['pages']
+        ],
+        '_source': 'stub',
     }
+
+
+def generate_story(profile: dict, topic: str) -> dict:
+    level = profile.get('comprehension_level', 'simple')
+    if level not in ('simple', 'moderate', 'standard'):
+        level = 'simple'
+    topic_label = _TOPIC_LABELS.get(topic, topic.replace('_', ' '))
+    prompt = f"Topic: {topic_label}\nReading level: {level}"
+
+    try:
+        import json as _json
+        client = _get_client()
+        response = _call_gemini(lambda: client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=_STORY_SYSTEM,
+                response_mime_type="application/json",
+                response_schema=_STORY_SCHEMA,
+            ),
+        ))
+        result = _json.loads(response.text)
+        pages = result.get('pages', [])
+        if (
+            isinstance(result, dict)
+            and isinstance(result.get('title'), str) and result['title'].strip()
+            and isinstance(pages, list)
+            and 5 <= len(pages) <= 8
+            and all(
+                isinstance(p, dict)
+                and isinstance(p.get('text'), str) and p['text'].strip()
+                and isinstance(p.get('image_hint'), str) and p['image_hint'].strip()
+                for p in pages
+            )
+        ):
+            result['_source'] = 'ai'
+            return result
+        logger.error("generate_story: unexpected schema from Gemini: %s", result)
+    except Exception as exc:
+        logger.error("generate_story: Gemini call failed (%s), using stub fallback", exc)
+
+    return _stub_generate_story(profile, topic)
 
 
 def summarise(entries: list) -> dict:

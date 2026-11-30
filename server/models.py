@@ -1,3 +1,4 @@
+import json as _json
 from datetime import datetime, timezone
 from extensions import db
 
@@ -23,7 +24,7 @@ class PainEntry(db.Model):
     clinical_text  = db.Column(db.Text, nullable=True)
     created_at     = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         return {
             'id':             self.id,
             'profile_id':     self.profile_id,
@@ -36,4 +37,36 @@ class PainEntry(db.Model):
             'caregiver_text': self.caregiver_text,
             'clinical_text':  self.clinical_text,
             'created_at':     self.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') if self.created_at else None,
+        }
+
+
+class StoryCache(db.Model):
+    __tablename__ = 'story_cache'
+
+    id                  = db.Column(db.Integer, primary_key=True)
+    topic               = db.Column(db.String(64), nullable=False)
+    comprehension_level = db.Column(db.String(16), nullable=False)
+    title               = db.Column(db.String(256), nullable=False)
+    pages               = db.Column(db.Text, nullable=False)   # JSON [{text, image_hint}]
+    created_at          = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class SavedStory(db.Model):
+    __tablename__ = 'saved_story'
+
+    id           = db.Column(db.Integer, primary_key=True)
+    profile_name = db.Column(db.String(128), nullable=False)
+    topic        = db.Column(db.String(64), nullable=False)
+    title        = db.Column(db.String(256), nullable=False)
+    pages        = db.Column(db.Text, nullable=False)   # JSON [{text, image_hint}]
+    created_at   = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self) -> dict:
+        return {
+            'id':           self.id,
+            'profile_name': self.profile_name,
+            'topic':        self.topic,
+            'title':        self.title,
+            'pages':        _json.loads(self.pages),
+            'created_at':   self.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') if self.created_at else None,
         }
