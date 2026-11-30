@@ -36,7 +36,7 @@ export default function AskAboutPain() {
   const hints = result?.pictograph_hints ?? [];
 
   return (
-    <section className="mx-auto max-w-xl p-4">
+    <section className="py-4">
       <h2 className="text-2xl font-bold">How to ask about pain</h2>
       <p className="mt-1 text-sm text-gray-600">
         Type a question and we'll turn it into simple words.
@@ -66,10 +66,9 @@ export default function AskAboutPain() {
           </label>
         )}
         <button
-          disabled={loading}
-          className="min-h-12 rounded-xl bg-purple-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
-        >
-          {loading ? 'Simplifying…' : 'Make it simpler'}
+          type="submit" disabled={loading} className="disabled:opacity-50">
+  {loading ? 'Simplifying…' : 'Make it simpler'}
+
         </button>
       </form>
 

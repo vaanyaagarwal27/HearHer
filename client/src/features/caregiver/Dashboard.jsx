@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Button from '../../components/ui/Button';
 import ProductMatcher from './ProductMatcher';
 import AskAboutPain from './AskAboutPain';
 import Guides from './Guides';
@@ -11,14 +12,14 @@ const PLACEHOLDER_LOG = [
 
 function PainLogPlaceholder() {
   return (
-    <section className="mx-auto max-w-xl p-4">
+    <section className="py-4">
       <h2 className="text-2xl font-bold">Pain log</h2>
       <p className="text-sm text-gray-600">
         Placeholder data. This will connect to the pain board later.
       </p>
       <ul className="mt-4 space-y-2">
         {PLACEHOLDER_LOG.map((e) => (
-          <li key={e.date} className="rounded-lg border bg-white p-3">
+          <li key={e.date} className="rounded-[26px] border-2 border-ink bg-paper-light p-4">"
              <strong>{e.date}</strong>: <span className="capitalize">{e.severity}</span> pain. {e.note}
           </li>
   
@@ -40,29 +41,27 @@ export default function Dashboard() {
   const active = CARDS.find((c) => c.id === activeId);
 
   if (active?.View) {
-    return (
-      <main className="mx-auto max-w-4xl p-4">
-        <button onClick={() => setActiveId(null)} className="mb-4 underline">
-          ← Back to dashboard
-        </button>
-        <active.View />
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto max-w-4xl p-4">
+    <main className="py-4">
+      <active.View />
+      <Button variant="secondary" onClick={() => setActiveId(null)} className="mt-6 mb-8">
+        ← Back to dashboard
+      </Button>
+    </main>
+  );
+}
+  return (
+    <main className="py-6">
       <h1 className="text-3xl font-bold">Caregiver dashboard</h1>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid gap-4">
         {CARDS.map((c) => (
           <button
             key={c.id}
             onClick={() => setActiveId(c.id)}
-            className="rounded-xl border border-gray-200 bg-white p-5 text-left shadow-sm hover:border-purple-600"
+            className="rounded-[26px] border-2 border-ink bg-paper-light p-5 text-left"
           >
             <h2 className="text-lg font-semibold">{c.title}</h2>
             <p className="mt-1 text-sm text-gray-700">{c.desc}</p>
-            {!c.View && <p className="mt-2 text-xs text-gray-500">Coming soon</p>}
           </button>
         ))}
       </div>
