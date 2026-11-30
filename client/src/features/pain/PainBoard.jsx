@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import ChoiceTile from '../../components/ui/ChoiceTile'
 import PainLevelRow from '../../components/ui/PainLevelRow'
 import ProgressDots from '../../components/ui/ProgressDots'
@@ -64,6 +64,15 @@ const TIMING_ICONS = {
 
 // --- Arrow helpers ---
 
+function HouseIcon() {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 11l8-6.5 8 6.5V20H4z" />
+    </svg>
+  )
+}
+
 function BackArrow() {
   return (
     <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -87,7 +96,11 @@ function NextArrow() {
 function ScreenShell({ step, aloudText, children }) {
   return (
     <div className="min-h-screen bg-paper font-easy flex flex-col pt-[52px] px-6 pb-7">
-      <div className="flex items-start justify-between">
+      <div className="flex items-center justify-between">
+        <Link to="/me" aria-label="Home"
+          className="size-10 flex items-center justify-center rounded-full border-2 border-ink text-ink shrink-0">
+          <HouseIcon />
+        </Link>
         {step != null ? <ProgressDots step={step} total={4} /> : <div />}
         <ReadAloudButton text={aloudText} />
       </div>
@@ -165,11 +178,14 @@ function FeelScreen({ value, onChange, onBack, onNext }) {
 
 // --- Step 3: How bad ---
 
-function HowBadScreen({ value, onChange, onBack, onNext, locationLabel }) {
+function HowBadScreen({ value, onChange, onBack, onNext, location }) {
+  const subtitle = location === 'whole_body'
+    ? 'All over your body. Tap one.'
+    : `Your ${labelFor(LOCATIONS, location).toLowerCase()}. Tap one.`
   return (
-    <ScreenShell step={3} aloudText={`How much does it hurt? Your ${locationLabel}. Tap one.`}>
+    <ScreenShell step={3} aloudText={`How much does it hurt? ${subtitle}`}>
       <h1 className="text-[30px] font-bold leading-[1.2] mt-[22px]">How much does it hurt?</h1>
-      <p className="mt-[6px] text-[19px] leading-[1.35]">Your {locationLabel}. Tap one.</p>
+      <p className="mt-[6px] text-[19px] leading-[1.35]">{subtitle}</p>
       <div role="group" aria-label="How bad the pain is" className="mt-[18px] flex flex-col gap-3">
         {INTENSITIES.map((o) => (
           <PainLevelRow
@@ -228,7 +244,7 @@ function TimingScreen({ value, onChange, onBack, onNext }) {
 
 // --- Step 5: Confirm / result ---
 
-function ConfirmScreen({ answers, saved, sending, apiError, onEdit, onBack, onDone, onRestart }) {
+function ConfirmScreen({ answers, saved, sending, apiError, onEdit, onBack, onDone, onRestart, onFinish }) {
   const { location, quality, intensity, timing } = answers
 
   if (saved) {
@@ -248,9 +264,12 @@ function ConfirmScreen({ answers, saved, sending, apiError, onEdit, onBack, onDo
           <h1 className="text-[32px] font-bold text-center">Thank you!</h1>
           <p className="text-[19px] leading-[1.35] text-center">We saved your answer.</p>
         </div>
-        <div className="flex gap-3">
-          <Button variant="primary" className="flex-1" onClick={onRestart}>
-            Start again
+        <div className="flex flex-col gap-3">
+          <Button variant="primary" className="w-full" onClick={onRestart}>
+            Tell about another place
+          </Button>
+          <Button variant="secondary" className="w-full" onClick={onFinish}>
+            Finish
           </Button>
         </div>
       </ScreenShell>
@@ -359,7 +378,7 @@ export default function PainBoard() {
   if (step === 3) return (
     <HowBadScreen value={intensity} onChange={pick(setIntensity)}
       onBack={() => setStep(2)} onNext={() => setStep(4)}
-      locationLabel={labelFor(LOCATIONS, location).toLowerCase()} />
+      location={location} />
   )
   if (step === 4) return (
     <TimingScreen value={timing} onChange={pick(setTiming)}
@@ -369,7 +388,8 @@ export default function PainBoard() {
     <ConfirmScreen
       answers={{ location, quality, intensity, timing }}
       saved={saved} sending={sending} apiError={apiError}
-      onEdit={setStep} onBack={() => setStep(4)} onDone={done} onRestart={restart}
+      onEdit={setStep} onBack={() => setStep(4)} onDone={done}
+      onRestart={restart} onFinish={() => navigate('/me')}
     />
   )
 }
