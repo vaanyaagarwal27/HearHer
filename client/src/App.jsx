@@ -7,7 +7,9 @@ import StoryGenerator from './features/stories/StoryGenerator'
 import Button from './components/ui/Button'
 import ChoiceTile from './components/ui/ChoiceTile'
 import PageShell from './components/ui/PageShell'
+import ProgressDots from './components/ui/ProgressDots'
 import ReadAloudButton from './components/ui/ReadAloudButton'
+import PainLevelRow from './components/ui/PainLevelRow'
 import { TummyIcon, BackIcon, HeadIcon, LegsIcon, ChestIcon, AllOverIcon } from './components/ui/bodyIcons'
 
 const TILES = [
@@ -20,23 +22,37 @@ const TILES = [
 ]
 
 function UIDemo() {
-  const [selected, setSelected] = useState(0)
+  const [tile, setTile]   = useState(0)
+  const [pain, setPain]   = useState('severe')
   return (
     <PageShell>
       <div className="py-10 flex flex-col gap-8">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold text-ink">UI Kit</h1>
-          <ReadAloudButton text="UI Kit demo page. Six body-part choice tiles, primary and secondary buttons." />
+          <ReadAloudButton text="UI Kit demo page. Six body-part choice tiles, three pain level rows, primary and secondary buttons." />
         </div>
 
+        <ProgressDots step={1} total={4} />
+
         <div className="grid grid-cols-2 gap-[14px]">
-          {TILES.map((tile, i) => (
+          {TILES.map((t, i) => (
             <ChoiceTile
-              key={tile.label}
-              icon={tile.icon}
-              label={tile.label}
-              selected={selected === i}
-              onClick={() => setSelected(i)}
+              key={t.label}
+              icon={t.icon}
+              label={t.label}
+              selected={tile === i}
+              onClick={() => setTile(i)}
+            />
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          {(['mild', 'moderate', 'severe']).map(lvl => (
+            <PainLevelRow
+              key={lvl}
+              level={lvl}
+              selected={pain === lvl}
+              onClick={() => setPain(lvl)}
             />
           ))}
         </div>
