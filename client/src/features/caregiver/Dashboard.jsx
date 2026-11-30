@@ -221,6 +221,18 @@ export default function Dashboard() {
             </svg>
             <span className="text-[17px] font-bold">Pain log</span>
           </Link>
+
+          <Link
+            to="/caregiver/stories"
+            className="col-span-2 h-[86px] rounded-[22px] bg-sage-light py-[14px] px-4 flex flex-col justify-between"
+          >
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 7c0-1.1.9-2 2-2h7v14H4a2 2 0 0 1-2-2V7z" />
+              <path d="M22 7c0-1.1-.9-2-2-2h-7v14h7a2 2 0 0 0 2-2V7z" />
+              <path d="M12 5v14" />
+            </svg>
+            <span className="text-[17px] font-bold">Social stories</span>
+          </Link>
         </div>
       </div>
 

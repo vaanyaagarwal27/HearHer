@@ -5,6 +5,7 @@ import AskAboutPain from './features/caregiver/AskAboutPain'
 import Guides from './features/caregiver/Guides'
 import ProductMatcher from './features/caregiver/ProductMatcher'
 import PainLog from './features/caregiver/PainLog'
+import StoryMaker from './features/caregiver/StoryMaker'
 import ModeSelect from './features/onboarding/ModeSelect'
 import PainBoard from './features/pain/PainBoard'
 import StoryGenerator from './features/stories/StoryGenerator'
@@ -89,6 +90,7 @@ function App() {
         <Route path="/caregiver/guides" element={<Guides />} />
         <Route path="/caregiver/products" element={<ProductMatcher />} />
         <Route path="/caregiver/log" element={<PainLog />} />
+        <Route path="/caregiver/stories" element={<StoryMaker />} />
         <Route path="/stories" element={<StoryGenerator />} />
         <Route path="/ui" element={<UIDemo />} />
       </Routes>
