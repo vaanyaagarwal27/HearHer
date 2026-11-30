@@ -1,4 +1,4 @@
-"""AI service — phrase_up uses Gemini with structured output; others remain stubs."""
+"""AI service — phrase_up and phrase_down use Gemini with structured output; others remain stubs."""
 
 import logging
 import os
@@ -10,6 +10,8 @@ from google.genai import types
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+GEMINI_MODEL = "gemini-3.5-flash"
 
 _client = None
 
@@ -88,7 +90,7 @@ def phrase_up(pain_entry: dict) -> dict:
         import json as _json
         client = _get_client()
         response = client.models.generate_content(
-            model="gemini-3.5-flash",
+            model=GEMINI_MODEL,
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=_PHRASE_UP_SYSTEM,
@@ -114,27 +116,81 @@ def phrase_up(pain_entry: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Stubs — to be replaced in later sprints
+# phrase_down — REAL Gemini implementation
 # ---------------------------------------------------------------------------
 
-def phrase_down(question: str, reading_level: str) -> dict:
-    simplifications = {
-        "Do you experience dysmenorrhea?": {
-            "simple_question": "Does your tummy hurt during your period?",
-            "pictograph_hints": ["tummy", "calendar", "sad-face"],
-        },
-        "Is the pain constant or intermittent?": {
-            "simple_question": "Does the pain stay all the time, or does it come and go?",
-            "pictograph_hints": ["clock", "wave", "question-mark"],
-        },
-    }
-    if question in simplifications:
-        return simplifications[question]
+_PHRASE_DOWN_SCHEMA = types.Schema(
+    type=types.Type.OBJECT,
+    properties={
+        "simple_question": types.Schema(type=types.Type.STRING),
+        "pictograph_hints": types.Schema(
+            type=types.Type.ARRAY,
+            items=types.Schema(type=types.Type.STRING),
+        ),
+    },
+    required=["simple_question", "pictograph_hints"],
+)
+
+_PHRASE_DOWN_SYSTEM = """\
+You rewrite a caregiver's medical question so a person with an intellectual disability can understand it.
+
+Rules — read carefully:
+1. Rewrite at the requested reading level:
+   - simple: under 8 words, one idea, concrete words only, no metaphors or idioms. Example: "Does your tummy hurt?"
+   - moderate: short sentence, plain language, simple words, may have one subordinate clause.
+   - standard: accessible plain English, may use common medical words if explained in parentheses.
+2. Keep the original meaning exactly. Never add medical content, never suggest a cause, never answer the question.
+3. If the original is a yes/no question, keep it yes/no. Prefer pointing choices over open questions where natural. Example: "Tummy or head?"
+4. pictograph_hints: 2 to 4 single English nouns or verbs a pictograph library might contain. Examples: tummy, head, hurt, sad, sleep, eat, water, yes, no. Never multi-word phrases.
+5. Return ONLY the two fields — no extra keys, no explanation, no markdown."""
+
+
+def _stub_phrase_down(question: str, reading_level: str) -> dict:
+    """Hardcoded fallback used when Gemini is unavailable."""
     q_lower = question.lower().rstrip("?")
     return {
         "simple_question": f"Can you tell me: {q_lower}?",
-        "pictograph_hints": ["question-mark", "person", "talking"],
+        "pictograph_hints": ["question", "person", "talk"],
     }
+
+
+def phrase_down(question: str, reading_level: str) -> dict:
+    prompt = f"Reading level: {reading_level}\nQuestion: {question}"
+
+    try:
+        import json as _json
+        client = _get_client()
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=_PHRASE_DOWN_SYSTEM,
+                response_mime_type="application/json",
+                response_schema=_PHRASE_DOWN_SCHEMA,
+            ),
+        )
+        result = _json.loads(response.text)
+        hints = result.get("pictograph_hints", [])
+        if (
+            isinstance(result, dict)
+            and isinstance(result.get("simple_question"), str)
+            and result["simple_question"].strip()
+            and isinstance(hints, list)
+            and 2 <= len(hints) <= 4
+            and all(isinstance(h, str) and h.strip() and " " not in h.strip() for h in hints)
+        ):
+            logger.info("phrase_down: Gemini response ok", extra={"_source": "gemini"})
+            return result
+        logger.error("phrase_down: unexpected schema from Gemini: %s", result, extra={"_source": "gemini"})
+    except Exception as exc:
+        logger.error("phrase_down: Gemini call failed (%s), using stub fallback", exc, extra={"_source": "stub"})
+
+    return _stub_phrase_down(question, reading_level)
+
+
+# ---------------------------------------------------------------------------
+# Stubs — to be replaced in later sprints
+# ---------------------------------------------------------------------------
 
 
 def generate_story(profile: dict, topic: str) -> dict:

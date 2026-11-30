@@ -12,11 +12,16 @@ def phrase_up():
     return jsonify(ai_service.phrase_up(pain_entry))
 
 
+_VALID_READING_LEVELS = {"simple", "moderate", "standard"}
+
+
 @ai_bp.route("/phrase-down", methods=["POST"])
 def phrase_down():
     body = request.get_json(force=True)
     question = body.get("question", "")
     reading_level = body.get("reading_level", "simple")
+    if reading_level not in _VALID_READING_LEVELS:
+        return jsonify({"error": "reading_level must be one of: simple, moderate, standard"}), 400
     return jsonify(ai_service.phrase_down(question, reading_level))
 
 
