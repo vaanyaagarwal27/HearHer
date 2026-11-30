@@ -42,7 +42,7 @@ export default function Dashboard() {
 
   if (active?.View) {
   return (
-    <main className="py-4">
+    <main className="mx-auto w-full max-w-[430px] px-6 py-4">
       <active.View />
       <Button variant="secondary" onClick={() => setActiveId(null)} className="mt-6 mb-8">
         ← Back to dashboard
@@ -51,7 +51,7 @@ export default function Dashboard() {
   );
 }
   return (
-    <main className="py-6">
+    <main className="mx-auto w-full max-w-[430px] px-6 py-6">
       <h1 className="text-3xl font-bold">Caregiver dashboard</h1>
       <div className="mt-6 grid gap-4">
         {CARDS.map((c) => (

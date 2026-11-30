@@ -27,21 +27,20 @@ export default function Guides() {
 
       <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Guides">
         {GUIDES.map((g) => (
-          <button
-            key={g.id}
-            role="tab"
-            aria-selected={g.id === guideId}
-            onClick={() => setGuideId(g.id)}
-            className={`rounded-full px-4 py-2 text-sm ${
-              g.id === guideId
-                ? 'bg-ink text-paper font-semibold'
-                : 'border-2 border-ink bg-paper-light text-ink'
-            }`}
-          >
-            {g.title}
-          </button>
-        ))}
-      </div>
+  <button
+    key={g.id}
+    role="tab"
+    aria-selected={g.id === guideId}
+    onClick={() => setGuideId(g.id)}
+    className={`rounded-full px-4 py-2 text-sm ${
+      g.id === guideId
+        ? 'bg-ink text-paper font-semibold'
+        : 'border-2 border-ink bg-paper-light text-ink'
+    }`}
+  >
+    {g.title}
+  </button>
+))}
 
       <p className="mt-4 text-sm font-medium">Reading level</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
@@ -51,7 +50,7 @@ export default function Guides() {
             variant={l.id === level ? 'primary' : 'secondary'}
             aria-pressed={l.id === level}
             onClick={() => setLevel(l.id)}
-            className="px-2"
+            className="h-12! px-2 text-base!"s
           >
             {l.label}
           </Button>
