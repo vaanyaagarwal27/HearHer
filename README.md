@@ -206,7 +206,7 @@ Accessibility is the product, not a feature list. Every self-mode screen follows
 
 ## Design System
 
-HearHer's look is adapted from our earlier project, [POV](https://github.com/vaanyaagarwal27/POV-News-App): warm paper, black ink and soft collage shapes, calmed down for this audience.
+HearHer's look is warm paper, black ink and soft collage shapes, kept calm and uncluttered for this audience.
 
 | Token | Hex | Use |
 |---|---|---|

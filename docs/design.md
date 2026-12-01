@@ -1,6 +1,6 @@
 # HearHer — Design spec
 
-The final look for HearHer. It's POV's paper, ink and collage, calmed down for people with intellectual disabilities.
+The final look for HearHer: warm paper, black ink and soft collage shapes, kept calm and clear for people with intellectual disabilities.
 Mockups for four screens are in `docs/mockups/`. They are reference HTML: copy the exact values (colours, sizes, spacing, radii) from them, not the markup. Their `<x-dc>`, `<helmet>` and `<script type="text/x-dc">` tags are only for the design tool.
 
 | Mockup | Screen | Route |
@@ -15,7 +15,7 @@ Mockups for four screens are in `docs/mockups/`. They are reference HTML: copy t
 ## Two modes, two volumes
 
 - **Self mode** is for the person with an intellectual disability. It uses one typeface (Atkinson Hyperlegible Next), big text, one question per screen, no movement, and a picture plus a word on every choice.
-- **Caregiver mode** is closer to POV. It uses Instrument Serif headings, DM Sans body text and small IBM Plex Mono labels.
+- **Caregiver mode** is a little more editorial. It uses Instrument Serif headings, DM Sans body text and small IBM Plex Mono labels.
 
 ---
 
