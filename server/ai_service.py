@@ -1,50 +1,149 @@
-"""AI service — phrase_up and phrase_down use Gemini with structured output; others remain stubs."""
+"""AI service — phrase_up, phrase_down, generate_story, summarise."""
 
-import concurrent.futures as _futures
+import json as _json
 import logging
 import os
 
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+AI_PROVIDER  = os.getenv("AI_PROVIDER", "groq").lower()
+AI_MODEL     = os.getenv("AI_MODEL", "openai/gpt-oss-120b")
 GEMINI_MODEL = "gemini-3.5-flash"
 
-_client = None
+# ---------------------------------------------------------------------------
+# Lazy clients
+# ---------------------------------------------------------------------------
+
+_groq_client   = None
+_gemini_client = None
 
 
-def _call_gemini(fn, timeout=8):
-    """Run fn() in a thread; raise TimeoutError (caught as Exception) after `timeout` seconds."""
-    with _futures.ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(fn).result(timeout=timeout)
+def _get_groq_client():
+    global _groq_client
+    if _groq_client is None:
+        from groq import Groq
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            raise EnvironmentError("GROQ_API_KEY not set")
+        _groq_client = Groq(api_key=api_key, timeout=8.0, max_retries=0)
+    return _groq_client
 
 
-def _get_client() -> genai.Client:
-    global _client
-    if _client is None:
+def _get_gemini_client():
+    global _gemini_client
+    if _gemini_client is None:
+        from google import genai
+        from google.genai import types as _gtypes
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
             raise EnvironmentError("GEMINI_API_KEY not set")
-        _client = genai.Client(api_key=api_key)
-    return _client
+        _gemini_client = genai.Client(
+            api_key=api_key,
+            http_options=_gtypes.HttpOptions(timeout=8000),  # milliseconds
+        )
+    return _gemini_client
 
 
 # ---------------------------------------------------------------------------
-# phrase_up — REAL Gemini implementation
+# Schemas — plain JSON Schema dicts, shared between providers
 # ---------------------------------------------------------------------------
 
-_PHRASE_UP_SCHEMA = types.Schema(
-    type=types.Type.OBJECT,
-    properties={
-        "caregiver_text": types.Schema(type=types.Type.STRING),
-        "clinical_text": types.Schema(type=types.Type.STRING),
+_PHRASE_UP_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "caregiver_text": {"type": "string"},
+        "clinical_text":  {"type": "string"},
     },
-    required=["caregiver_text", "clinical_text"],
-)
+    "required": ["caregiver_text", "clinical_text"],
+    "additionalProperties": False,
+}
+
+_PHRASE_DOWN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "simple_question":  {"type": "string"},
+        "pictograph_hints": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["simple_question", "pictograph_hints"],
+    "additionalProperties": False,
+}
+
+_STORY_PAGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "text":       {"type": "string"},
+        "image_hint": {"type": "string"},
+    },
+    "required": ["text", "image_hint"],
+    "additionalProperties": False,
+}
+
+_STORY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "pages": {"type": "array", "items": _STORY_PAGE_SCHEMA},
+    },
+    "required": ["title", "pages"],
+    "additionalProperties": False,
+}
+
+
+# ---------------------------------------------------------------------------
+# Central JSON generation helper
+# ---------------------------------------------------------------------------
+
+def _generate_json(system_prompt: str, user_prompt: str, schema: dict,
+                   schema_name: str = "response") -> dict:
+    """Call the configured AI provider; return a parsed dict. Raises on failure."""
+    if AI_PROVIDER == "gemini":
+        return _generate_json_gemini(system_prompt, user_prompt, schema)
+    return _generate_json_groq(system_prompt, user_prompt, schema, schema_name)
+
+
+def _generate_json_groq(system_prompt: str, user_prompt: str,
+                        schema: dict, schema_name: str) -> dict:
+    client = _get_groq_client()
+    resp = client.chat.completions.create(
+        model=AI_MODEL,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user",   "content": user_prompt},
+        ],
+        response_format={
+            "type": "json_schema",
+            "json_schema": {
+                "name":   schema_name,
+                "strict": True,
+                "schema": schema,
+            },
+        },
+    )
+    return _json.loads(resp.choices[0].message.content)
+
+
+def _generate_json_gemini(system_prompt: str, user_prompt: str, schema: dict) -> dict:
+    from google.genai import types as _gtypes
+    client = _get_gemini_client()
+    resp = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=user_prompt,
+        config=_gtypes.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            response_schema=schema,
+        ),
+    )
+    return _json.loads(resp.text)
+
+
+# ---------------------------------------------------------------------------
+# phrase_up
+# ---------------------------------------------------------------------------
 
 _PHRASE_UP_SYSTEM = """\
 You translate a structured pain report into two plain-English descriptions.
@@ -57,86 +156,59 @@ Rules — read carefully:
 
 
 def _stub_phrase_up(pain_entry: dict) -> dict:
-    """Hardcoded fallback used when Gemini is unavailable."""
     _INTENSITY_WORDS = {"mild": "mild", "moderate": "moderate", "severe": "very bad"}
     _LOCATION_WORDS = {
         "lower_abdomen": "tummy",
-        "lower_back": "lower back",
-        "head": "head",
-        "thighs": "thighs",
-        "chest": "chest",
-        "whole_body": "all over",
+        "lower_back":    "lower back",
+        "head":          "head",
+        "thighs":        "thighs",
+        "chest":         "chest",
+        "whole_body":    "all over",
     }
-    loc = pain_entry.get("location", "lower_abdomen")
-    quality = pain_entry.get("quality", "pounding")
+    loc       = pain_entry.get("location", "lower_abdomen")
+    quality   = pain_entry.get("quality", "pounding")
     intensity = pain_entry.get("intensity", "severe")
     friendly_loc = _LOCATION_WORDS.get(loc, loc.replace("_", " "))
-    friendly_intensity = _INTENSITY_WORDS.get(intensity, intensity)
+    friendly_int = _INTENSITY_WORDS.get(intensity, intensity)
     return {
-        "caregiver_text": f"{friendly_loc.capitalize()} pain, {quality}, {friendly_intensity}",
+        "caregiver_text": f"{friendly_loc.capitalize()} pain, {quality}, {friendly_int}",
         "clinical_text": (
             f"{intensity.capitalize()} {quality} pain in the {loc.replace('_', ' ')}, patient-reported"
         ),
+        "_source": "stub",
     }
 
 
 def phrase_up(pain_entry: dict) -> dict:
-    loc = pain_entry.get("location", "")
-    quality = pain_entry.get("quality", "")
+    loc       = pain_entry.get("location", "")
+    quality   = pain_entry.get("quality", "")
     intensity = pain_entry.get("intensity", "")
-    timing = pain_entry.get("timing", "")
+    timing    = pain_entry.get("timing", "")
 
     prompt = (
-        f"Location: {loc}\n"
-        f"Quality: {quality}\n"
-        f"Intensity: {intensity}\n"
-        f"Timing: {timing}"
+        f"Location: {loc}\nQuality: {quality}\n"
+        f"Intensity: {intensity}\nTiming: {timing}"
     )
 
     try:
-        import json as _json
-        client = _get_client()
-        response = _call_gemini(lambda: client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=_PHRASE_UP_SYSTEM,
-                response_mime_type="application/json",
-                response_schema=_PHRASE_UP_SCHEMA,
-            ),
-        ))
-        result = _json.loads(response.text)
-        # Validate both required keys are present non-empty strings
+        result = _generate_json(_PHRASE_UP_SYSTEM, prompt, _PHRASE_UP_SCHEMA, "phrase_up")
         if (
             isinstance(result, dict)
-            and isinstance(result.get("caregiver_text"), str)
-            and isinstance(result.get("clinical_text"), str)
-            and result["caregiver_text"].strip()
-            and result["clinical_text"].strip()
+            and isinstance(result.get("caregiver_text"), str) and result["caregiver_text"].strip()
+            and isinstance(result.get("clinical_text"), str)  and result["clinical_text"].strip()
         ):
+            result["_source"] = "ai"
             return result
-        logger.error("phrase_up: unexpected schema from Gemini: %s", result)
+        logger.error("phrase_up: unexpected schema: %s", result)
     except Exception as exc:
-        logger.error("phrase_up: Gemini call failed (%s), using stub fallback", exc)
+        logger.error("phrase_up: call failed (%s), using stub", exc)
 
     return _stub_phrase_up(pain_entry)
 
 
 # ---------------------------------------------------------------------------
-# phrase_down — REAL Gemini implementation
+# phrase_down
 # ---------------------------------------------------------------------------
-
-_PHRASE_DOWN_SCHEMA = types.Schema(
-    type=types.Type.OBJECT,
-    properties={
-        "simple_question": types.Schema(type=types.Type.STRING),
-        "pictograph_hints": types.Schema(
-            type=types.Type.ARRAY,
-            items=types.Schema(type=types.Type.STRING),
-        ),
-    },
-    required=["simple_question", "pictograph_hints"],
-)
 
 _PHRASE_DOWN_SYSTEM = """\
 You rewrite a caregiver's medical question so a person with an intellectual disability can understand it.
@@ -153,11 +225,11 @@ Rules — read carefully:
 
 
 def _stub_phrase_down(question: str, reading_level: str) -> dict:
-    """Hardcoded fallback used when Gemini is unavailable."""
     q_lower = question.lower().rstrip("?")
     return {
-        "simple_question": f"Can you tell me: {q_lower}?",
+        "simple_question":  f"Can you tell me: {q_lower}?",
         "pictograph_hints": ["question", "person", "talk"],
+        "_source": "stub",
     }
 
 
@@ -165,43 +237,26 @@ def phrase_down(question: str, reading_level: str) -> dict:
     prompt = f"Reading level: {reading_level}\nQuestion: {question}"
 
     try:
-        import json as _json
-        client = _get_client()
-        response = _call_gemini(lambda: client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=_PHRASE_DOWN_SYSTEM,
-                response_mime_type="application/json",
-                response_schema=_PHRASE_DOWN_SCHEMA,
-            ),
-        ))
-        result = _json.loads(response.text)
+        result = _generate_json(_PHRASE_DOWN_SYSTEM, prompt, _PHRASE_DOWN_SCHEMA, "phrase_down")
         hints = result.get("pictograph_hints", [])
         if (
             isinstance(result, dict)
-            and isinstance(result.get("simple_question"), str)
-            and result["simple_question"].strip()
+            and isinstance(result.get("simple_question"), str) and result["simple_question"].strip()
             and isinstance(hints, list)
             and 2 <= len(hints) <= 4
             and all(isinstance(h, str) and h.strip() and " " not in h.strip() for h in hints)
         ):
-            logger.info("phrase_down: Gemini response ok", extra={"_source": "gemini"})
+            result["_source"] = "ai"
             return result
-        logger.error("phrase_down: unexpected schema from Gemini: %s", result, extra={"_source": "gemini"})
+        logger.error("phrase_down: unexpected schema: %s", result)
     except Exception as exc:
-        logger.error("phrase_down: Gemini call failed (%s), using stub fallback", exc, extra={"_source": "stub"})
+        logger.error("phrase_down: call failed (%s), using stub", exc)
 
     return _stub_phrase_down(question, reading_level)
 
 
 # ---------------------------------------------------------------------------
-# Stubs — to be replaced in later sprints
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# generate_story — REAL Gemini implementation
+# generate_story
 # ---------------------------------------------------------------------------
 
 _VALID_STORY_TOPICS = frozenset({
@@ -217,100 +272,85 @@ _TOPIC_LABELS = {
     'going_to_the_doctor':    'going to the doctor',
 }
 
-_STORY_PAGE_SCHEMA = types.Schema(
-    type=types.Type.OBJECT,
-    properties={
-        'text':       types.Schema(type=types.Type.STRING),
-        'image_hint': types.Schema(type=types.Type.STRING),
-    },
-    required=['text', 'image_hint'],
-)
-
-_STORY_SCHEMA = types.Schema(
-    type=types.Type.OBJECT,
-    properties={
-        'title': types.Schema(type=types.Type.STRING),
-        'pages': types.Schema(type=types.Type.ARRAY, items=_STORY_PAGE_SCHEMA),
-    },
-    required=['title', 'pages'],
-)
-
 _STORY_SYSTEM = """\
 You write Social Stories for a person with an intellectual disability about menstrual health.
 
 Rules — read all carefully:
-1. Write in first person. Use the literal token {name} wherever the reader's name should appear.
-2. Tone: calm, warm, reassuring. Mostly describe what normally happens and who can help.
-3. One idea per page. Keep sentences simple and concrete. No metaphors or idioms.
-4. Page count: 5 to 8 pages total.
-5. Length by reading level:
+1. Title: include the reader's name using the literal token {name}. Example: "{name}'s First Period".
+2. Pages: write in first person ("I"). Never put {name} or any name in the page text.
+3. Tone: calm, warm, reassuring. Mostly describe what normally happens and who can help.
+4. One idea per page. Keep sentences simple and concrete. No metaphors or idioms.
+5. Page count: 5 to 8 pages total.
+6. Length by reading level:
    - simple: exactly one sentence, under 10 words per page.
    - moderate: 1 to 2 sentences per page.
    - standard: up to 3 sentences per page.
-6. Never give medical advice. Never mention medicines. Never state a diagnosis.
-7. The last page must be reassuring, e.g. "{name} knows what to do." or "{name} is safe."
-8. image_hint: 3–8 words describing a concrete, age-appropriate illustration. No proper names.
-9. Return ONLY title and pages — no extra keys, no markdown, no explanation."""
+7. Never give medical advice. Never mention medicines. Never state a diagnosis.
+8. The last page must be reassuring. Example: "I know what to do. I am okay."
+9. image_hint: ONE simple English keyword only — a single word a pictograph library might contain.
+   Examples: pad, bathroom, teacher, doctor, hug, calendar, nurse, bed, smile, soap.
+   No spaces. No descriptions. One word only.
+10. Return ONLY title and pages — no extra keys, no markdown, no explanation."""
 
 _STORY_STUBS = {
     'first_period': {
         'title': "{name}'s First Period",
         'pages': [
-            {'text': 'Sometimes I notice blood in my underwear.',     'image_hint': 'underwear with small red spot, soft colours'},
-            {'text': 'This is called a period.',                      'image_hint': 'calendar with a marked date, calm colours'},
-            {'text': 'It is normal and healthy.',                     'image_hint': 'girl smiling, sitting on bed, relaxed'},
-            {'text': 'I can use a pad to stay clean.',                'image_hint': 'wrapped pad on a bathroom shelf'},
-            {'text': 'I tell a trusted person I know.',               'image_hint': 'girl talking to adult, both calm'},
-            {'text': 'They will help me.',                            'image_hint': 'adult handing a pad to a girl gently'},
-            {'text': '{name} knows what to do.',                      'image_hint': 'girl standing tall, looking confident'},
+            {'text': 'Sometimes I notice blood in my underwear.',   'image_hint': 'underwear'},
+            {'text': 'This is called a period.',                    'image_hint': 'calendar'},
+            {'text': 'It is normal and healthy.',                   'image_hint': 'smile'},
+            {'text': 'I can use a pad to stay clean.',              'image_hint': 'pad'},
+            {'text': 'I tell a trusted person I know.',             'image_hint': 'talk'},
+            {'text': 'They will help me.',                          'image_hint': 'hug'},
+            {'text': 'I know what to do. I am okay.',               'image_hint': 'star'},
         ],
     },
     'changing_a_pad': {
-        'title': 'Changing My Pad',
+        'title': "{name}'s Guide to Changing a Pad",
         'pages': [
-            {'text': 'I check my pad when I go to the toilet.',       'image_hint': 'toilet door, clean bright bathroom'},
-            {'text': 'If the pad is full, I change it.',              'image_hint': 'used pad wrapped in paper'},
-            {'text': 'I peel the used pad off carefully.',            'image_hint': 'hands carefully removing a pad'},
-            {'text': 'I wrap it up and put it in the bin.',           'image_hint': 'wrapped pad dropped into small bathroom bin'},
-            {'text': 'I put a new pad on my underwear.',              'image_hint': 'fresh pad placed on clean underwear'},
-            {'text': 'I wash my hands with soap.',                    'image_hint': 'hands washing under running tap with soap'},
-            {'text': '{name} can do this.',                           'image_hint': 'girl smiling at bathroom mirror, confident'},
+            {'text': 'I go to the bathroom.',                        'image_hint': 'bathroom'},
+            {'text': 'I check my pad.',                              'image_hint': 'pad'},
+            {'text': 'I peel the used pad off and wrap it up.',      'image_hint': 'bin'},
+            {'text': 'I put a new pad on my underwear.',             'image_hint': 'pad'},
+            {'text': 'I wash my hands with soap.',                   'image_hint': 'soap'},
+            {'text': 'I am clean and fresh.',                        'image_hint': 'smile'},
+            {'text': 'I can do this. I am okay.',                    'image_hint': 'star'},
         ],
     },
     'tummy_hurts_at_school': {
-        'title': 'My Tummy Hurts at School',
+        'title': "{name}'s Tummy Hurts at School",
         'pages': [
-            {'text': 'Sometimes my tummy hurts at school.',           'image_hint': 'girl at school desk, hand on tummy'},
-            {'text': 'This can happen during my period.',             'image_hint': 'calendar and school building side by side'},
-            {'text': 'I tell my teacher I need help.',                'image_hint': 'girl raising hand toward friendly teacher'},
-            {'text': 'I can go to the school nurse.',                 'image_hint': 'school corridor with nurse office sign'},
-            {'text': 'The nurse listens and helps me.',               'image_hint': 'nurse kneeling to talk kindly to a girl'},
-            {'text': 'It is okay to ask for help.',                   'image_hint': 'girl nodding, looking reassured, warm room'},
-            {'text': '{name} knows who to ask.',                      'image_hint': 'girl smiling in school hallway'},
+            {'text': 'Sometimes my tummy hurts at school.',         'image_hint': 'school'},
+            {'text': 'I tell my teacher I need help.',              'image_hint': 'teacher'},
+            {'text': 'I go to the school nurse.',                   'image_hint': 'nurse'},
+            {'text': 'The nurse listens to me.',                    'image_hint': 'nurse'},
+            {'text': 'It is okay to ask for help.',                 'image_hint': 'talk'},
+            {'text': 'I feel better soon.',                         'image_hint': 'smile'},
+            {'text': 'I know what to do. I am okay.',               'image_hint': 'star'},
         ],
     },
     'telling_someone_i_hurt': {
-        'title': 'Telling Someone I Hurt',
+        'title': "{name} Tells Someone They Hurt",
         'pages': [
-            {'text': 'Sometimes my body hurts.',                      'image_hint': 'girl holding tummy, gentle expression'},
-            {'text': 'I can tell a person I trust.',                  'image_hint': 'girl talking to parent at home, cosy room'},
-            {'text': 'I say where it hurts.',                         'image_hint': 'girl pointing to tummy, simple outline of body'},
-            {'text': 'I say how much it hurts.',                      'image_hint': 'simple three-face pain scale on paper'},
-            {'text': 'They listen to me.',                            'image_hint': 'adult leaning forward, listening carefully'},
-            {'text': 'Together we decide what to do.',                'image_hint': 'two people sitting at table, talking calmly'},
-            {'text': '{name} can speak up.',                          'image_hint': 'girl looking confident, standing tall, warm light'},
+            {'text': 'Sometimes my body hurts.',                    'image_hint': 'body'},
+            {'text': 'I tell a person I trust.',                    'image_hint': 'talk'},
+            {'text': 'I say where it hurts.',                       'image_hint': 'hand'},
+            {'text': 'I say how much it hurts.',                    'image_hint': 'face'},
+            {'text': 'They listen to me.',                          'image_hint': 'ear'},
+            {'text': 'Together we decide what to do.',              'image_hint': 'hug'},
+            {'text': 'I can speak up. I am okay.',                  'image_hint': 'star'},
         ],
     },
     'going_to_the_doctor': {
-        'title': 'Going to the Doctor',
+        'title': "{name} Goes to the Doctor",
         'pages': [
-            {'text': 'Sometimes I go to the doctor.',                 'image_hint': 'friendly clinic building from outside'},
-            {'text': 'The doctor wants to help me.',                  'image_hint': 'friendly doctor in white coat, smiling'},
-            {'text': 'They ask me how I feel.',                       'image_hint': 'doctor talking to girl, calm bright room'},
-            {'text': 'I tell them where I hurt.',                     'image_hint': 'girl pointing to tummy, doctor listening'},
-            {'text': 'A person I trust comes with me.',               'image_hint': 'girl and adult walking into clinic together'},
-            {'text': 'It is okay to feel nervous.',                   'image_hint': 'girl sitting in waiting room, calm expression'},
-            {'text': '{name} is safe at the doctor.',                 'image_hint': 'girl smiling after appointment, with parent'},
+            {'text': 'Sometimes I go to the doctor.',               'image_hint': 'clinic'},
+            {'text': 'The doctor wants to help me.',                'image_hint': 'doctor'},
+            {'text': 'They ask me how I feel.',                     'image_hint': 'talk'},
+            {'text': 'I tell them where I hurt.',                   'image_hint': 'hand'},
+            {'text': 'A person I trust comes with me.',             'image_hint': 'hug'},
+            {'text': 'It is okay to feel nervous.',                 'image_hint': 'calm'},
+            {'text': 'I am safe at the doctor.',                    'image_hint': 'star'},
         ],
     },
 }
@@ -322,15 +362,12 @@ def _stub_generate_story(profile: dict, topic: str) -> dict:
     if not stub:
         return {
             'title': f"{name}'s Story",
-            'pages': [{'text': 'Everything is going to be okay.', 'image_hint': 'calm sky with soft clouds'}],
+            'pages': [{'text': 'Everything is going to be okay.', 'image_hint': 'star'}],
             '_source': 'stub',
         }
     return {
         'title': stub['title'].replace('{name}', name),
-        'pages': [
-            {'text': p['text'].replace('{name}', name), 'image_hint': p['image_hint']}
-            for p in stub['pages']
-        ],
+        'pages': [{'text': p['text'], 'image_hint': p['image_hint']} for p in stub['pages']],
         '_source': 'stub',
     }
 
@@ -343,18 +380,7 @@ def generate_story(profile: dict, topic: str) -> dict:
     prompt = f"Topic: {topic_label}\nReading level: {level}"
 
     try:
-        import json as _json
-        client = _get_client()
-        response = _call_gemini(lambda: client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=_STORY_SYSTEM,
-                response_mime_type="application/json",
-                response_schema=_STORY_SCHEMA,
-            ),
-        ))
-        result = _json.loads(response.text)
+        result = _generate_json(_STORY_SYSTEM, prompt, _STORY_SCHEMA, "story")
         pages = result.get('pages', [])
         if (
             isinstance(result, dict)
@@ -363,26 +389,31 @@ def generate_story(profile: dict, topic: str) -> dict:
             and 5 <= len(pages) <= 8
             and all(
                 isinstance(p, dict)
-                and isinstance(p.get('text'), str) and p['text'].strip()
+                and isinstance(p.get('text'), str)       and p['text'].strip()
                 and isinstance(p.get('image_hint'), str) and p['image_hint'].strip()
+                and ' ' not in p['image_hint'].strip()
                 for p in pages
             )
         ):
             result['_source'] = 'ai'
             return result
-        logger.error("generate_story: unexpected schema from Gemini: %s", result)
+        logger.error("generate_story: unexpected schema: %s", result)
     except Exception as exc:
-        logger.error("generate_story: Gemini call failed (%s), using stub fallback", exc)
+        logger.error("generate_story: call failed (%s), using stub", exc)
 
     return _stub_generate_story(profile, topic)
 
 
+# ---------------------------------------------------------------------------
+# summarise — stub
+# ---------------------------------------------------------------------------
+
 def summarise(entries: list) -> dict:
     if not entries:
         return {"summary": "No pain entries to summarise.", "patterns": []}
-    locations = [e.get("location", "") for e in entries]
+    locations  = [e.get("location", "") for e in entries]
     intensities = [e.get("intensity", "") for e in entries]
-    most_common_loc = max(set(locations), key=locations.count) if locations else "unknown"
+    most_common_loc = max(set(locations),   key=locations.count)   if locations   else "unknown"
     most_common_int = max(set(intensities), key=intensities.count) if intensities else "unknown"
     count = len(entries)
     return {

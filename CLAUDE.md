@@ -10,7 +10,7 @@ Two modes:
 ## Stack
 - `client/`: React + Vite + **Tailwind v4** (no tailwind.config file; tokens live in `@theme` in `client/src/index.css`). React Router. Dev server on port 5173.
 - `server/`: Flask on **port 5001** (5000 is taken by macOS AirPlay). Python venv in `server/venv`. Run with `venv/bin/python app.py`.
-- AI: Google Gemini via `google-genai`. Every AI call goes through `server/ai_service.py`; routes are in `server/routes_ai.py` under `/api/ai/*`.
+- AI: **Groq** (default) or Gemini, selected by `AI_PROVIDER` env var. Every AI call goes through `server/ai_service.py` via `_generate_json()`; routes under `/api/ai/*` in `server/routes_ai.py`. Model name from `AI_MODEL` env (Groq default: `openai/gpt-oss-120b`; Gemini uses `GEMINI_MODEL` constant).
 
 ## Source of truth: read these before building anything
 - `docs/design.md`: colours, fonts, sizes, states and accessibility rules.
@@ -22,8 +22,8 @@ Two modes:
 2. **Use design tokens only.** Use Tailwind token classes (`bg-paper`, `text-ink`, `bg-mustard`, `font-easy`, `font-serif`...). No hex codes in components, and **no purple anywhere**.
 3. **Reuse the UI kit** in `client/src/components/ui/`: `Button`, `PageShell`, `ReadAloudButton`, `ChoiceTile`, `PainLevelRow`, `ProgressDots`, and the body icons in `bodyIcons.jsx`. Don't make look-alikes.
 4. **Self mode:** Atkinson Hyperlegible Next only, every choice has an icon + word, one question per screen, no animation, real `<button>`/`<a>` elements, `aria-pressed` on choices.
-5. **Gemini:** the model is set once as `GEMINI_MODEL` in `ai_service.py`. **Never change the model name or API version** to work around an error; show the error and stop. Every AI function keeps its validation and stub fallback.
-6. **Quota:** the free tier allows about 5 calls a minute and 20 a day. Keep test scripts to 3–5 calls, at least 13 seconds apart. A `429` error is quota, not a bug.
+5. **AI provider:** `AI_PROVIDER=groq` (default) or `gemini`. Never change model names or API versions to work around an error — show the error and stop. Every AI function keeps its validation and stub fallback. `_source` on returns is internal only; routes strip it before sending to the client.
+6. **Quota:** Groq free tier ~30 req/min, 1 000/day — no delay needed in test scripts. Gemini free tier ~5 req/min, 20/day — keep test scripts to 3–5 calls, at least 13 s apart. A `429` is quota, not a bug.
 7. Only touch the files the task names. Don't refactor other people's feature folders unless asked.
 8. **No explanations needed.** When done, list the files you changed and how to check the result in the browser.
 

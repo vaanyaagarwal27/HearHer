@@ -14,7 +14,7 @@ _VALID_STORY_TOPICS = {
     'telling_someone_i_hurt', 'going_to_the_doctor',
 }
 
-# Clear any stub rows that may have been cached before the source-tracking fix.
+# Clear any stale cache rows on first request after every server start.
 _cache_cleared = False
 
 
@@ -31,7 +31,9 @@ def _clear_stub_cache_once():
 def phrase_up():
     body = request.get_json(force=True)
     pain_entry = body.get("pain_entry", {})
-    return jsonify(ai_service.phrase_up(pain_entry))
+    result = ai_service.phrase_up(pain_entry)
+    result.pop("_source", None)
+    return jsonify(result)
 
 
 @ai_bp.route("/phrase-down", methods=["POST"])
@@ -41,7 +43,9 @@ def phrase_down():
     reading_level = body.get("reading_level", "simple")
     if reading_level not in _VALID_READING_LEVELS:
         return jsonify({"error": "reading_level must be one of: simple, moderate, standard"}), 400
-    return jsonify(ai_service.phrase_down(question, reading_level))
+    result = ai_service.phrase_down(question, reading_level)
+    result.pop("_source", None)
+    return jsonify(result)
 
 
 @ai_bp.route("/story", methods=["POST"])
@@ -59,7 +63,8 @@ def story():
     if not isinstance(profile, dict):
         profile = {}
 
-    name = str(profile.get("name", "You") or "You").strip() or "You"
+    raw = str(profile.get("name", "") or "").strip()
+    name = (raw[0].upper() + raw[1:]) if raw else "You"
     level = profile.get("comprehension_level", "simple")
     if level not in _VALID_READING_LEVELS:
         level = "simple"
@@ -73,10 +78,10 @@ def story():
             "pages": [{"text": p["text"].replace("{name}", name), "image_hint": p["image_hint"]} for p in pages],
         })
 
-    # Generate using {name} placeholder so the template is reusable
+    # Generate using {name} placeholder so the template is reusable across users
     result = ai_service.generate_story({"name": "{name}", "comprehension_level": level}, topic)
 
-    # Only cache when Gemini actually produced the result
+    # Only cache AI-generated stories; stubs must not be stored
     if result.get("_source") == "ai":
         entry = StoryCache(
             topic=topic,
