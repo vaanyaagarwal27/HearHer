@@ -13,7 +13,6 @@
 > **A menstrual care and pain-communication app for people with intellectual disabilities, and the caregivers who support them.**
 > The person taps pictures to say *where* it hurts, *what* it feels like, *how much* and *when*. The caregiver gets that report in plain words and in clinical words they can hand to a doctor. They also get easy-read guides, a product matcher and personalised social stories.
 
-Built for **BMS College of Engineering, Full Stack Development (26CS3AEFSD)**, Semester III.
 
 **Live app → [LIVE URL]**
 
