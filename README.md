@@ -72,7 +72,7 @@ Every caregiver screen that touches health carries the same line: *this is a sta
 | **Who** | The person with an intellectual disability | A parent, carer, teacher or support worker |
 | **Reading load** | As close to zero as possible: pictures, single words, read-aloud on every screen | Normal adult reading |
 | **Look** | Calm, large, one question per screen, no motion | Closer to an editorial app: serif headings, cards, more on a screen |
-| **What they do** | Tell how they feel, read their stories, learn about their body | See what was shared, ask better questions, read guides, find products, make stories |
+| **What they do** | Tell how they feel, read their stories, learn about their body | See what was shared, prepare a doctor summary, ask better questions, read guides, find products, make stories |
 
 Both modes share one design system (see [Design System](#design-system)). The difference is volume, not style.
 
@@ -140,6 +140,7 @@ The rule behind the AI layer: **the app must never wait on, or break because of,
 
 - **Here is what was shared.** The newest pain report, with two AI phrasings: **"Say it as"** (plain words a parent would say) and **"For the doctor"** (a concise clinical note).
 - **Pain log.** Every report, newest first, with both phrasings.
+- **Doctor summary.** Pick the last 7, 30 or 90 days and get a one-page summary to hand over at an appointment: an AI-written clinical summary, patterns (most common place, feeling and timing, intensity breakdown, the most severe report), questions to ask the doctor, and a table of every report in clinical words. Prints cleanly on one page with the line *"Not a diagnosis."*
 - **Ask about pain.** Type a question the way you'd normally ask it. HearHer rewrites it at the chosen reading level and suggests picture keywords to point at, preferring *"Tummy or head?"* over yes/no, because people with intellectual disabilities often answer "yes" to any yes/no question.
 - **Easy-read guides.** 11 guides, each written three times (simple, moderate, standard), with read-aloud. See [the guide list](#the-11-guides).
 - **Product matcher.** A four-question, rule-based quiz (no AI) recommending period underwear, easy-open pads, reusable cloth pads or a menstrual cup, with honest pros, cons and an ease-of-use rating.
@@ -167,7 +168,7 @@ My first period · Changing a pad · My tummy hurts at school · Telling someone
 | Pain report phrasing (`phrase_up`) | ✅ | Turns `{location, quality, intensity, timing}` into a caregiver sentence and a clinical sentence | Describe only what was selected. No causes, no diagnoses. Max 15 / 20 words. |
 | Ask about pain (`phrase_down`) | ✅ | Rewrites a caregiver's question at a reading level and returns 2–4 single-word picture hints | Keep the meaning exactly. Never answer the question or add medical content. Prefer choices to yes/no. |
 | Social stories (`generate_story`) | ✅ | Writes a 5–8 page story on a fixed topic | Fixed topic list. First person. Calm and reassuring. No medical advice, no medication. One idea per page. Name only in the title. |
-| Pain summary (`summarise`) | ⚙️ | Rule-based for now (most common location and intensity) | See roadmap |
+| Doctor summary (`summarise`) | ✅ | Writes a short clinical summary, 3–6 pattern lines and 2–3 questions for the doctor from the selected reports | Describe only patterns in the data. Always include the most severe report. Never diagnose, name conditions or medicines, or suggest causes. Rule-based fallback built from counts. |
 | Easy-read guides | ❌ | Hand-written, fixed content | Health information for this audience must be checked and identical every time. |
 | Product matcher | ❌ | Rule-based scoring in `productLogic.js` | Recommendations must be explainable. |
 
@@ -356,7 +357,14 @@ Both redeploy automatically on every push to `main`.
 3. The caregiver edits any page, saves (`POST /api/stories`) and optionally prints.
 4. In self mode, **My stories** lists it; the person reads one page at a time with read-aloud.
 
-### Workflow 4: Adding a guide
+### Workflow 4: Preparing for a doctor's visit
+
+1. Caregiver → **Doctor** → picks a period (7, 30 or 90 days) and types the person's name.
+2. The client loads the reports, filters them by date and sends them to `POST /api/ai/summarise`.
+3. The screen shows the summary, patterns, questions to ask and a table of every report in clinical words.
+4. **Print summary** gives one clean page titled *"Pain summary for [name]"*, ending with *"Prepared with HearHer from the person's own reports. Not a diagnosis."*
+
+### Workflow 5: Adding a guide
 
 1. Add one object to `client/src/features/caregiver/guidesContent.js` with `id`, `title`, `icon` and `levels.simple / moderate / standard`.
 2. It appears in caregiver **Guides** and in self-mode **Learn about my body** automatically.
@@ -376,7 +384,7 @@ Base URL: `http://127.0.0.1:5001` in development. All bodies are JSON.
 | POST | `/api/ai/phrase-up` | `{pain_entry}` | `{caregiver_text, clinical_text}` |
 | POST | `/api/ai/phrase-down` | `{question, reading_level}` | `{simple_question, pictograph_hints[]}` · `400` on invalid level |
 | POST | `/api/ai/story` | `{profile: {name, comprehension_level}, topic}` | `{title, pages: [{text, image_hint}]}` · `400 INVALID_TOPIC` |
-| POST | `/api/ai/summarise` | `{entries}` | `{summary, patterns[]}` |
+| POST | `/api/ai/summarise` | `{entries}` | `{summary, patterns[], questions[]}` |
 | GET | `/api/stories` | none | Saved stories, newest first, max 50 |
 | POST | `/api/stories` | `{profile_name, topic, title, pages}` | Saved story |
 
@@ -427,7 +435,7 @@ HearHer/
 │           ├── onboarding/         # Mode select
 │           ├── self/               # Self home, stories, learn
 │           ├── pain/               # Pain board
-│           ├── caregiver/          # Home, log, ask, guides, products, stories
+│           ├── caregiver/          # Home, log, doctor summary, ask, guides, products, stories
 │           └── settings/           # Accessibility settings
 │
 └── server/                         # Flask API
@@ -465,7 +473,6 @@ We would rather state these than have them found.
 - **Guides were not reviewed by a clinician.** They follow mainstream public health guidance (NHS, WHO) and avoid medicine names and doses, but a nurse or occupational therapist should review them before real use.
 - **Story pictures are keywords, not images yet.** Each page carries a one-word `image_hint`; pictograms are on the roadmap.
 - **English only.**
-- **The pain summary is rule-based** (most common place and level), not AI.
 - **Read-aloud depends on the browser's voices**, which vary by device.
 
 ---
@@ -474,7 +481,6 @@ We would rather state these than have them found.
 
 | Next | What it involves |
 |---|---|
-| **Doctor summary** | A one-page printable summary of recent reports: pattern, worst days, clinical phrasing, ready to hand over at an appointment. |
 | **Ask the guides (RAG)** | Caregivers ask a free-text question; the answer is generated only from the 11 guides, with the source guide named, and says so when the guides don't cover it. |
 | **Accounts and linked profiles** | JWT auth, one person linked to several caregivers, entries per profile. |
 | **Pictograms** | Map each story `image_hint` to an open pictogram set (e.g. ARASAAC, CC BY-NC-SA) for real pictures on every page. |
