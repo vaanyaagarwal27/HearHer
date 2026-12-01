@@ -43,11 +43,11 @@ a:focus-visible {
   }
 }
 
-html[data-text-size='large'] {
-  font-size: 118%;
+html[data-text-size='large'] #root {
+  zoom: 1.15;
 }
-html[data-text-size='xlarge'] {
-  font-size: 135%;
+html[data-text-size='xlarge'] #root {
+  zoom: 1.3;
 }
 
 html[data-contrast='high'] {

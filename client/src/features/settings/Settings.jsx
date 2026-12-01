@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import ChoiceTile from '../../components/ui/ChoiceTile'
 import PageShell from '../../components/ui/PageShell'
 import ReadAloudButton from '../../components/ui/ReadAloudButton'
@@ -43,6 +43,7 @@ function OnOffGroup({ id, title, value, onChange }) {
 }
 
 export default function Settings() {
+  const navigate = useNavigate()
   const {
     textSize, highContrast, readAloud,
     setTextSize, setHighContrast, setReadAloud,
@@ -51,9 +52,12 @@ export default function Settings() {
   return (
     <PageShell>
       <div className="py-10 flex flex-col gap-8">
-        <Link to="/" className="text-[15px] font-medium underline py-2">
+        <button
+          onClick={() => navigate(-1)}
+          className="text-[15px] font-medium underline py-2 self-start"
+        >
           ← Back
-        </Link>
+        </button>
 
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold text-ink">Settings</h1>
