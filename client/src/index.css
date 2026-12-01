@@ -63,6 +63,10 @@ html[data-contrast='high'] .border-\[4px\] {
   border-width: 6px;
 }
 
+@page {
+  margin: 0;
+}
+
 #hearher-print {
   display: none;
 }

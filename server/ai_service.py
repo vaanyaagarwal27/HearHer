@@ -3,6 +3,8 @@
 import json as _json
 import logging
 import os
+import re as _re
+from datetime import datetime as _dt
 
 from dotenv import load_dotenv
 
@@ -416,72 +418,243 @@ def generate_story(profile: dict, topic: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# summarise
+# summarise — clinical label maps and helpers
 # ---------------------------------------------------------------------------
 
+_CLINICAL_LOCATION = {
+    'lower_abdomen': 'Lower abdomen', 'lower_back': 'Lower back',
+    'head': 'Head', 'thighs': 'Thighs', 'chest': 'Chest', 'whole_body': 'Whole body',
+}
+_CLINICAL_INTENSITY = {'mild': 'Mild', 'moderate': 'Moderate', 'severe': 'Severe'}
+_CLINICAL_TIMING = {
+    'constant': 'Constant',
+    'comes_and_goes': 'Comes and goes',
+    'only_when_moving': 'Only when moving',
+}
+_CLINICAL_QUALITY = {
+    'pounding': 'Pounding', 'sharp': 'Sharp', 'squeezing': 'Squeezing',
+    'burning': 'Burning', 'cramping': 'Cramping',
+}
+
+
+def _fmt_date_short(iso: str) -> str:
+    if not iso:
+        return ''
+    try:
+        d = _dt.fromisoformat(iso[:10])
+        months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        return f"{d.day} {months[d.month - 1]} {d.year}"
+    except Exception:
+        return iso[:10]
+
+
+def _fix_timing_wording(text: str) -> str:
+    return _re.sub(r'comes?\s*-?\s*and\s*-?\s*goe?s?', 'comes and goes', text, flags=_re.IGNORECASE)
+
+
+def _apply_fixes(result: dict) -> dict:
+    if isinstance(result.get('summary'), str):
+        result['summary'] = _fix_timing_wording(result['summary'])
+    if isinstance(result.get('patterns'), list):
+        result['patterns'] = [_fix_timing_wording(p) for p in result['patterns'] if isinstance(p, str)]
+    if isinstance(result.get('questions'), list):
+        result['questions'] = [_fix_timing_wording(q) for q in result['questions'] if isinstance(q, str)]
+    return result
+
+
+def _summarise_stats(entries: list) -> dict:
+    n = len(entries)
+    loc_counts, qual_counts, timing_counts = {}, {}, {}
+    int_counts = {'severe': 0, 'moderate': 0, 'mild': 0}
+    dates = []
+
+    for e in entries:
+        for field, bucket in [('location', loc_counts), ('quality', qual_counts), ('timing', timing_counts)]:
+            v = e.get(field, '')
+            if v:
+                bucket[v] = bucket.get(v, 0) + 1
+        intens = e.get('intensity', '')
+        if intens in int_counts:
+            int_counts[intens] += 1
+        if e.get('created_at'):
+            dates.append(e['created_at'])
+
+    dates.sort()
+    if len(dates) >= 2:
+        date_range = f"{_fmt_date_short(dates[0])} – {_fmt_date_short(dates[-1])}"
+    elif dates:
+        date_range = _fmt_date_short(dates[0])
+    else:
+        date_range = ''
+
+    top_loc    = max(loc_counts,    key=loc_counts.get)    if loc_counts    else ''
+    top_qual   = max(qual_counts,   key=qual_counts.get)   if qual_counts   else ''
+    top_timing = max(timing_counts, key=timing_counts.get) if timing_counts else ''
+
+    int_parts = [f"{k}: {v}" for k, v in [
+        ('Severe', int_counts['severe']),
+        ('Moderate', int_counts['moderate']),
+        ('Mild', int_counts['mild']),
+    ] if v > 0]
+
+    sev_order = {'severe': 0, 'moderate': 1, 'mild': 2}
+    most_severe = min(entries, key=lambda e: sev_order.get(e.get('intensity', 'mild'), 2))
+
+    return {
+        'n': n,
+        'date_range': date_range,
+        'top_loc':    top_loc,
+        'clin_loc':   _CLINICAL_LOCATION.get(top_loc, top_loc.replace('_', ' ').title()),
+        'loc_count':  loc_counts.get(top_loc, 0),
+        'top_qual':   top_qual,
+        'clin_qual':  _CLINICAL_QUALITY.get(top_qual, top_qual.capitalize()),
+        'qual_count': qual_counts.get(top_qual, 0),
+        'top_timing': top_timing,
+        'clin_timing': _CLINICAL_TIMING.get(top_timing, top_timing.replace('_', ' ').title()),
+        'timing_count': timing_counts.get(top_timing, 0),
+        'int_counts':   int_counts,
+        'int_breakdown': ', '.join(int_parts) if int_parts else 'unknown',
+        'most_severe': most_severe,
+    }
+
+
 _SUMMARISE_SYSTEM = """\
-You read a list of pain entries and write a factual summary to help a caregiver prepare for a doctor's appointment.
+You read a list of pain entries and write a factual clinical summary for a doctor's appointment.
+The input already contains pre-computed statistics — use them directly; do not re-count.
 
 Rules — read all carefully:
-1. Describe ONLY what is explicitly present in the entries. Do not infer, speculate, or add anything not in the data.
-2. Never diagnose, never name medical conditions, never suggest a cause, never recommend or mention any medicines.
-3. summary: 2–3 clear sentences. State the total count and the most common location, quality, intensity and timing.
-4. patterns: 3–5 short factual bullets based strictly on the data. Example: "Pain most often in the lower abdomen (7 of 10 entries)."
-5. questions: 2–3 neutral, open questions a caregiver could ask the doctor to better understand the data. Must not contain diagnoses, suggested causes or treatment advice. Example: "Should we keep a pain diary to bring to the next appointment?"
-6. Return ONLY the three fields — no extra keys, no explanation, no markdown."""
+1. Use ONLY what is in the input. Never infer, speculate, or add content not present in the data.
+2. Never diagnose, never name medical conditions, never suggest a cause, never mention medicines.
+3. summary: 2–3 sentences. State the total entry count, date range if available, most common location and quality, and intensity breakdown.
+4. patterns: exactly 6 bullets in this order:
+   a. Total entries and date range.
+   b. Most common location (with count out of total).
+   c. Most common quality (with count out of total).
+   d. Intensity breakdown (Severe N, Moderate N, Mild N).
+   e. Most common timing (with count out of total).
+   f. The single most severe entry: its location, quality, intensity, and date.
+5. questions: 2–3 questions. Each MUST cite a specific number or finding from the patterns above.
+   Good: "Lower back pain was severe on 1 of 5 entries. What should we do if it happens again?"
+   Bad: "Should we keep a diary?" — too generic, no data reference.
+   Never ask about tracking or documenting pain. Never diagnose or suggest causes.
+6. Use clinical terms (Lower abdomen not Tummy; Mild/Moderate/Severe not A little/Medium/A lot;
+   Comes and goes not comes and go or comes-and-goes).
+7. Return ONLY the three fields — no extra keys, no explanation, no markdown."""
 
 
 def _stub_summarise(entries: list) -> dict:
     if not entries:
         return {"summary": "No pain entries to summarise.", "patterns": [], "questions": [], "_source": "stub"}
-    locations   = [e.get("location", "") for e in entries]
-    intensities = [e.get("intensity", "") for e in entries]
-    most_common_loc = max(set(locations),   key=locations.count)   if locations   else "unknown"
-    most_common_int = max(set(intensities), key=intensities.count) if intensities else "unknown"
-    count = len(entries)
-    return {
-        "summary": (
-            f"Over the reviewed period, {count} pain {'entry was' if count == 1 else 'entries were'} logged. "
-            f"Pain was most frequently reported in the {most_common_loc.replace('_', ' ')} "
-            f"with {most_common_int} intensity."
-        ),
-        "patterns": [
-            f"Most common location: {most_common_loc.replace('_', ' ')}",
-            f"Most common intensity: {most_common_int}",
-        ],
-        "questions": [],
+
+    s = _summarise_stats(entries)
+    n, ms = s['n'], s['most_severe']
+
+    ms_loc    = _CLINICAL_LOCATION.get(ms.get('location', ''), '')
+    ms_qual   = _CLINICAL_QUALITY.get(ms.get('quality', ''), '')
+    ms_intens = _CLINICAL_INTENSITY.get(ms.get('intensity', ''), '')
+    ms_date   = _fmt_date_short(ms.get('created_at', ''))
+
+    top_int = max(s['int_counts'], key=s['int_counts'].get) if any(s['int_counts'].values()) else 'moderate'
+
+    summary = (
+        f"{n} pain {'entry was' if n == 1 else 'entries were'} logged"
+        f"{(' from ' + s['date_range']) if s['date_range'] else ''}. "
+        f"Pain was most frequently {s['clin_qual'].lower()} in the {s['clin_loc'].lower()} "
+        f"({s['int_breakdown']})."
+    )
+
+    patterns = [
+        f"{n} {'entry' if n == 1 else 'entries'} logged{(' from ' + s['date_range']) if s['date_range'] else ''}.",
+        f"Most common location: {s['clin_loc']} ({s['loc_count']} of {n}).",
+        f"Most common quality: {s['clin_qual']} ({s['qual_count']} of {n}).",
+        f"Intensity breakdown: {s['int_breakdown']}.",
+        f"Most common timing: {s['clin_timing']} ({s['timing_count']} of {n}).",
+    ]
+    if ms_loc:
+        patterns.append(
+            f"Most severe: {ms_loc}, {ms_qual}, {ms_intens}{(', ' + ms_date) if ms_date else ''}."
+        )
+
+    questions = []
+    sev_count = s['int_counts'].get('severe', 0)
+    if sev_count > 0 and ms_loc:
+        questions.append(
+            f"{ms_loc} pain was severe{(' on ' + ms_date) if ms_date else ''}. "
+            f"What should we do if it reaches that level again?"
+        )
+    else:
+        questions.append(
+            f"Pain was most often {s['clin_qual'].lower()} in the {s['clin_loc'].lower()} "
+            f"({s['loc_count']} of {n} entries). When should we be concerned?"
+        )
+
+    if sev_count > 0 and len(questions) < 2:
+        questions.append(
+            f"{sev_count} of {n} {'entry was' if sev_count == 1 else 'entries were'} severe. "
+            f"At what point should we seek same-day advice?"
+        )
+    elif s['clin_qual'] and len(questions) < 2:
+        questions.append(
+            f"Pain was {s['clin_qual'].lower()} in {s['qual_count']} of {n} entries. "
+            f"Is {s['clin_qual'].lower()} pain something to watch closely?"
+        )
+
+    return _apply_fixes({
+        "summary": summary,
+        "patterns": patterns[:6],
+        "questions": questions[:2],
         "_source": "stub",
-    }
+    })
 
 
 def summarise(entries: list) -> dict:
     if not entries:
         return {"summary": "No pain entries to summarise.", "patterns": [], "questions": []}
 
-    lines = [f"{len(entries)} pain {'entry' if len(entries) == 1 else 'entries'}:"]
+    s = _summarise_stats(entries)
+    n, ms = s['n'], s['most_severe']
+
+    ms_line = (
+        f"{_CLINICAL_LOCATION.get(ms.get('location', ''), ms.get('location', ''))}, "
+        f"{_CLINICAL_QUALITY.get(ms.get('quality', ''), ms.get('quality', ''))}, "
+        f"{_CLINICAL_INTENSITY.get(ms.get('intensity', ''), ms.get('intensity', ''))}, "
+        f"{_fmt_date_short(ms.get('created_at', ''))}"
+    )
+
+    lines = [f"{n} pain {'entry' if n == 1 else 'entries'}{(' (' + s['date_range'] + ')') if s['date_range'] else ''}:"]
     for i, e in enumerate(entries, 1):
-        date = e.get("created_at", "")[:10] if e.get("created_at") else ""
-        parts = [
-            e.get("location", "").replace("_", " "),
-            e.get("quality", ""),
-            e.get("intensity", ""),
-            e.get("timing", "").replace("_", " "),
-        ]
-        lines.append(f"{i}. {date} — {', '.join(p for p in parts if p)}")
-    prompt = "\n".join(lines)
+        loc    = _CLINICAL_LOCATION.get(e.get('location', ''), e.get('location', '').replace('_', ' '))
+        qual   = _CLINICAL_QUALITY.get(e.get('quality', ''), e.get('quality', '').capitalize())
+        intens = _CLINICAL_INTENSITY.get(e.get('intensity', ''), e.get('intensity', '').capitalize())
+        timing = _CLINICAL_TIMING.get(e.get('timing', ''), e.get('timing', '').replace('_', ' '))
+        d      = _fmt_date_short(e.get('created_at', ''))
+        marker = ' [MOST SEVERE]' if e is ms else ''
+        lines.append(f"{i}. {d} — {loc}, {qual}, {intens}, {timing}{marker}")
+
+    lines += [
+        '',
+        'Pre-computed statistics:',
+        f'  Most common location: {s["clin_loc"]} ({s["loc_count"]} of {n})',
+        f'  Most common quality: {s["clin_qual"]} ({s["qual_count"]} of {n})',
+        f'  Intensity breakdown: {s["int_breakdown"]}',
+        f'  Most common timing: {s["clin_timing"]} ({s["timing_count"]} of {n})',
+        f'  Most severe entry: {ms_line}',
+    ]
+    prompt = '\n'.join(lines)
 
     try:
-        result = _generate_json(_SUMMARISE_SYSTEM, prompt, _SUMMARISE_SCHEMA, "summarise")
+        result = _generate_json(_SUMMARISE_SYSTEM, prompt, _SUMMARISE_SCHEMA, 'summarise')
         if (
             isinstance(result, dict)
-            and isinstance(result.get("summary"), str)    and result["summary"].strip()
-            and isinstance(result.get("patterns"), list)  and 1 <= len(result["patterns"]) <= 5
-            and isinstance(result.get("questions"), list) and len(result["questions"]) <= 3
-            and all(isinstance(p, str) for p in result["patterns"])
-            and all(isinstance(q, str) for q in result["questions"])
+            and isinstance(result.get('summary'), str)    and result['summary'].strip()
+            and isinstance(result.get('patterns'), list)  and 1 <= len(result['patterns']) <= 8
+            and isinstance(result.get('questions'), list) and 1 <= len(result['questions']) <= 3
+            and all(isinstance(p, str) for p in result['patterns'])
+            and all(isinstance(q, str) for q in result['questions'])
         ):
-            result["_source"] = "ai"
-            return result
+            result['_source'] = 'ai'
+            return _apply_fixes(result)
         logger.error("summarise: unexpected schema: %s", result)
     except Exception as exc:
         logger.error("summarise: call failed (%s), using stub", exc)

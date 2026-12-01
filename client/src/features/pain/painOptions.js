@@ -31,3 +31,25 @@ export const TIMINGS = [
 ]
 
 export const labelFor = (list, value) => list.find((o) => o.value === value)?.label ?? ''
+
+// Clinical labels for doctor-facing screens only — do not use on the pain board.
+export const CLINICAL_LOCATIONS = [
+  { value: 'lower_abdomen', label: 'Lower abdomen' },
+  { value: 'lower_back',    label: 'Lower back'    },
+  { value: 'head',          label: 'Head'          },
+  { value: 'thighs',        label: 'Thighs'        },
+  { value: 'chest',         label: 'Chest'         },
+  { value: 'whole_body',    label: 'Whole body'    },
+]
+
+export const CLINICAL_INTENSITIES = [
+  { value: 'mild',     label: 'Mild'     },
+  { value: 'moderate', label: 'Moderate' },
+  { value: 'severe',   label: 'Severe'   },
+]
+
+export const CLINICAL_TIMINGS = [
+  { value: 'constant',         label: 'Constant'         },
+  { value: 'comes_and_goes',   label: 'Comes and goes'   },
+  { value: 'only_when_moving', label: 'Only when moving' },
+]
