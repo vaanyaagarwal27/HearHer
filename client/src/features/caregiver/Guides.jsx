@@ -2,6 +2,22 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GUIDES, LEVELS } from './guidesContent';
 
+function GuideIcon({ icon, size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true">
+      {icon.map((item, i) => {
+        if (typeof item === 'string') return <path key={i} d={item} />
+        if (item.R) return <rect key={i} x={item.R[0]} y={item.R[1]} width={item.R[2]} height={item.R[3]} rx={item.R[4]} />
+        if (item.C) return <circle key={i} cx={item.C[0]} cy={item.C[1]} r={item.C[2]} />
+        if (item.c) return <circle key={i} cx={item.c[0]} cy={item.c[1]} r={item.c[2]} fill="currentColor" stroke="none" />
+        return null
+      })}
+    </svg>
+  )
+}
+
 const speechSupported =
   typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -61,12 +77,13 @@ export default function Guides() {
               role="tab"
               aria-selected={g.id === guideId}
               onClick={() => setGuideId(g.id)}
-              className={`rounded-full px-4 py-2 text-[14px] font-medium ${
+              className={`flex items-center gap-[6px] rounded-full px-4 py-2 text-[14px] font-medium ${
                 g.id === guideId
                   ? 'bg-ink text-paper-light'
                   : 'border border-ink/14 bg-paper-light text-ink'
               }`}
             >
+              <GuideIcon icon={g.icon} size={16} />
               {g.title}
             </button>
           ))}

@@ -3,6 +3,22 @@ import { Link } from 'react-router-dom';
 import { GUIDES } from '../caregiver/guidesContent';
 import ReadAloudButton from '../../components/ui/ReadAloudButton';
 
+function GuideIcon({ icon, size = 28 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true">
+      {icon.map((item, i) => {
+        if (typeof item === 'string') return <path key={i} d={item} />
+        if (item.R) return <rect key={i} x={item.R[0]} y={item.R[1]} width={item.R[2]} height={item.R[3]} rx={item.R[4]} />
+        if (item.C) return <circle key={i} cx={item.C[0]} cy={item.C[1]} r={item.C[2]} />
+        if (item.c) return <circle key={i} cx={item.c[0]} cy={item.c[1]} r={item.c[2]} fill="currentColor" stroke="none" />
+        return null
+      })}
+    </svg>
+  )
+}
+
 const speechSupported =
   typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -87,6 +103,9 @@ export default function SelfLearn() {
               onClick={() => setGuideId(g.id)}
               className="flex items-center gap-4 min-h-[100px] px-[22px] py-5 rounded-[28px] bg-sage border-2 border-ink text-ink text-left [box-shadow:0_4px_0_#101010]"
             >
+              <div className="shrink-0 size-[52px] rounded-full bg-paper border-2 border-ink flex items-center justify-center">
+                <GuideIcon icon={g.icon} size={28} />
+              </div>
               <span className="text-[24px] font-bold leading-[1.2]">{g.title}</span>
             </button>
           ))}
