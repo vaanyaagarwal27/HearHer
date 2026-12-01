@@ -92,6 +92,17 @@ _STORY_SCHEMA = {
     "additionalProperties": False,
 }
 
+_SUMMARISE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary":   {"type": "string"},
+        "patterns":  {"type": "array", "items": {"type": "string"}},
+        "questions": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["summary", "patterns", "questions"],
+    "additionalProperties": False,
+}
+
 
 # ---------------------------------------------------------------------------
 # Central JSON generation helper
@@ -405,13 +416,25 @@ def generate_story(profile: dict, topic: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# summarise — stub
+# summarise
 # ---------------------------------------------------------------------------
 
-def summarise(entries: list) -> dict:
+_SUMMARISE_SYSTEM = """\
+You read a list of pain entries and write a factual summary to help a caregiver prepare for a doctor's appointment.
+
+Rules — read all carefully:
+1. Describe ONLY what is explicitly present in the entries. Do not infer, speculate, or add anything not in the data.
+2. Never diagnose, never name medical conditions, never suggest a cause, never recommend or mention any medicines.
+3. summary: 2–3 clear sentences. State the total count and the most common location, quality, intensity and timing.
+4. patterns: 3–5 short factual bullets based strictly on the data. Example: "Pain most often in the lower abdomen (7 of 10 entries)."
+5. questions: 2–3 neutral, open questions a caregiver could ask the doctor to better understand the data. Must not contain diagnoses, suggested causes or treatment advice. Example: "Should we keep a pain diary to bring to the next appointment?"
+6. Return ONLY the three fields — no extra keys, no explanation, no markdown."""
+
+
+def _stub_summarise(entries: list) -> dict:
     if not entries:
-        return {"summary": "No pain entries to summarise.", "patterns": []}
-    locations  = [e.get("location", "") for e in entries]
+        return {"summary": "No pain entries to summarise.", "patterns": [], "questions": [], "_source": "stub"}
+    locations   = [e.get("location", "") for e in entries]
     intensities = [e.get("intensity", "") for e in entries]
     most_common_loc = max(set(locations),   key=locations.count)   if locations   else "unknown"
     most_common_int = max(set(intensities), key=intensities.count) if intensities else "unknown"
@@ -425,6 +448,42 @@ def summarise(entries: list) -> dict:
         "patterns": [
             f"Most common location: {most_common_loc.replace('_', ' ')}",
             f"Most common intensity: {most_common_int}",
-            "Pain tends to be reported more in the morning",
         ],
+        "questions": [],
+        "_source": "stub",
     }
+
+
+def summarise(entries: list) -> dict:
+    if not entries:
+        return {"summary": "No pain entries to summarise.", "patterns": [], "questions": []}
+
+    lines = [f"{len(entries)} pain {'entry' if len(entries) == 1 else 'entries'}:"]
+    for i, e in enumerate(entries, 1):
+        date = e.get("created_at", "")[:10] if e.get("created_at") else ""
+        parts = [
+            e.get("location", "").replace("_", " "),
+            e.get("quality", ""),
+            e.get("intensity", ""),
+            e.get("timing", "").replace("_", " "),
+        ]
+        lines.append(f"{i}. {date} — {', '.join(p for p in parts if p)}")
+    prompt = "\n".join(lines)
+
+    try:
+        result = _generate_json(_SUMMARISE_SYSTEM, prompt, _SUMMARISE_SCHEMA, "summarise")
+        if (
+            isinstance(result, dict)
+            and isinstance(result.get("summary"), str)    and result["summary"].strip()
+            and isinstance(result.get("patterns"), list)  and 1 <= len(result["patterns"]) <= 5
+            and isinstance(result.get("questions"), list) and len(result["questions"]) <= 3
+            and all(isinstance(p, str) for p in result["patterns"])
+            and all(isinstance(q, str) for q in result["questions"])
+        ):
+            result["_source"] = "ai"
+            return result
+        logger.error("summarise: unexpected schema: %s", result)
+    except Exception as exc:
+        logger.error("summarise: call failed (%s), using stub", exc)
+
+    return _stub_summarise(entries)

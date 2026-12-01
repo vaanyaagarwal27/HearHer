@@ -102,4 +102,6 @@ def story():
 def summarise():
     body = request.get_json(force=True)
     entries = body.get("entries", [])
-    return jsonify(ai_service.summarise(entries))
+    result = ai_service.summarise(entries)
+    result.pop("_source", None)
+    return jsonify(result)

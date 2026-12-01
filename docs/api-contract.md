@@ -200,8 +200,9 @@ Summarise a list of pain entries and surface patterns.
 **Response `200`**
 ```json
 {
-  "summary": "Over the past 7 days, pain was most frequently reported in the lower abdomen with cramping quality.",
-  "patterns": ["pain peaks mid-cycle", "intensity higher in the morning", "mostly comes and goes"]
+  "summary": "Over the past 30 days, 5 pain entries were logged. Pain was most frequently in the lower abdomen with moderate cramping intensity.",
+  "patterns": ["Lower abdomen pain in 4 of 5 entries", "Most entries reported as moderate intensity", "Pain mostly comes and goes"],
+  "questions": ["Should we track pain daily?", "When should we be more concerned about the pain level?"]
 }
 ```
 
