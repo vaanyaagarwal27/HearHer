@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+
+function GearIcon() {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+    </svg>
+  )
+}
 import { apiGet } from '../../lib/api';
 import { labelFor, LOCATIONS, QUALITIES, INTENSITIES, TIMINGS } from '../pain/painOptions';
 
@@ -120,9 +130,14 @@ export default function Dashboard() {
           <span className="font-mono text-[11.5px] font-medium uppercase tracking-[.14em] text-ink-muted">
             Caregiver · Today
           </span>
-          <Link to="/" className="text-[15px] font-medium underline py-3">
-            Switch mode
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link to="/settings" className="flex items-center gap-1 text-[14px] font-medium text-ink-muted py-3">
+              <GearIcon /><span>Settings</span>
+            </Link>
+            <Link to="/" className="text-[15px] font-medium underline py-3">
+              Switch mode
+            </Link>
+          </div>
         </div>
 
         <h1 className="font-serif text-[34px] leading-[1.08] tracking-[-0.02em] mt-[10px]">

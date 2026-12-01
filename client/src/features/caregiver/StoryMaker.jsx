@@ -83,10 +83,6 @@ function PageCard({ page, index, onChange }) {
         rows={2}
         className="rounded-[12px] border border-ink/14 bg-paper-light py-2 px-3 text-[16px] leading-[1.5] w-full resize-none focus:outline-none focus:ring-2 focus:ring-slate"
       />
-      <p className="text-[12px] text-ink-muted leading-[1.4]">
-        <span className="font-mono text-[10px] uppercase tracking-[.1em] mr-1">image</span>
-        {page.image_hint}
-      </p>
     </div>
   )
 }
