@@ -62,3 +62,11 @@ html[data-contrast='high'] .border-2 {
 html[data-contrast='high'] .border-\[4px\] {
   border-width: 6px;
 }
+
+#hearher-print {
+  display: none;
+}
+@media print {
+  #root { display: none; }
+  #hearher-print { display: block; }
+}

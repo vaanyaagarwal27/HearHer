@@ -40,7 +40,7 @@ function IntensityBadge({ intensity }) {
   );
 }
 
-function BottomNav() {
+export function BottomNav() {
   const { pathname } = useLocation();
   const links = [
     {
@@ -90,15 +90,17 @@ function BottomNav() {
           </Link>
         );
       })}
-      <button
-        disabled
-        className="flex flex-col items-center justify-center gap-1 text-[12.5px] font-medium text-ink-muted opacity-60 cursor-default"
+      <Link
+        to="/caregiver/doctor"
+        aria-current={pathname === '/caregiver/doctor' ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-1 text-[12.5px] ${pathname === '/caregiver/doctor' ? 'font-bold text-ink' : 'font-medium text-ink-muted'}`}
       >
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 21a8 8 0 1 0-7.4-5L3 21l5-1.6A8 8 0 0 0 12 21z" />
         </svg>
         Doctor
-      </button>
+        {pathname === '/caregiver/doctor' && <span aria-hidden="true" className="w-[18px] h-[3px] rounded-[2px] bg-oxblood" />}
+      </Link>
     </nav>
   );
 }
@@ -182,13 +184,12 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <a
-              href="#"
-              onClick={(e) => e.preventDefault()}
+            <Link
+              to="/caregiver/doctor"
               className="h-12 rounded-full bg-ink text-paper-light flex items-center justify-center gap-2 text-[16px] font-medium"
             >
               Add to doctor summary <span aria-hidden="true">→</span>
-            </a>
+            </Link>
           </div>
         )}
 
