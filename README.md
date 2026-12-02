@@ -14,7 +14,7 @@
 > The person taps pictures to say *where* it hurts, *what* it feels like, *how much* and *when*. The caregiver gets that report in plain words and in clinical words they can hand to a doctor. They also get easy-read guides, a product matcher and personalised social stories.
 
 
-**Live app → [LIVE URL]**
+**Live app → [hearher.vercel.app](https://hearher.vercel.app/)**
 
 ---
 
@@ -327,10 +327,10 @@ Never commit `.env`. It is gitignored.
 
 | Part | Host | Settings |
 |---|---|---|
-| Frontend | **Vercel** | Root directory `client` · build `npm run build` · output `dist` · env `VITE_API_URL=<backend URL>` |
-| Backend | **Render** (web service) | Root directory `server` · build `pip install -r requirements.txt` · start `gunicorn app:app` · env: the variables above |
+| Frontend | **Vercel** · [hearher.vercel.app](https://hearher.vercel.app/) | Root directory `client` · build `npm run build` · output `dist` · env `VITE_API_URL=<backend URL>` |
+| Backend | **Render** (web service) · [hearher.onrender.com](https://hearher.onrender.com/api/health) | Root directory `server` · build `pip install -r requirements.txt` · start `gunicorn app:app` · env: the variables above |
 
-Both redeploy automatically on every push to `main`.
+Both redeploy automatically on every push to `main`. The backend is on Render's free plan, so it sleeps after 15 minutes idle; the first request after that takes about 50 seconds.
 
 ---
 
