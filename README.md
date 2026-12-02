@@ -415,7 +415,6 @@ Allowed values: `reading_level` = `simple | moderate | standard` · `topic` = `f
 ```text
 HearHer/
 ├── README.md
-├── CLAUDE.md                       # Project rules for AI coding sessions
 ├── docs/
 │   ├── api-contract.md             # API contract (the shared source of truth)
 │   ├── data-model.md               # Tables and allowed values
@@ -501,8 +500,6 @@ Four second-year Computer Science students at BMS College of Engineering, Bengal
 | **U Nikhila Sai** ([@NikhilaSai31](https://github.com/NikhilaSai31)) | 1BF25CS288 | Problem research and idea selection |
 
 All four of us researched the problem, shortlisted the SDG-aligned ideas and chose HearHer together.
-
-Built with AI-assisted development (Claude Code), which is its own skill: deciding what to build, splitting it into small checkable steps, and catching it when the answer that comes back is wrong.
 
 ### Credits
 
